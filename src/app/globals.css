@@ -1,26 +1,45 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Identidade visual QMS CONTROL PRO */
+@theme {
+  --color-brand-900: #0e2a22;
+  --color-brand-800: #153d32; /* verde institucional */
+  --color-brand-700: #1b5242;
+  --color-brand-600: #247653; /* verde secundário */
+  --color-brand-500: #2e8f66;
+  --color-brand-100: #e3efe9;
+  --color-brand-50: #f0f6f3;
+  --color-lime: #d5f36a; /* verde claro */
+  --color-accent: #f28c28; /* laranja de destaque */
+  --color-accent-700: #b8600f;
+  --color-surface: #f5f7f6; /* fundo */
+  --color-ink: #1c2925; /* texto */
+  --color-ink-muted: #5b6b66;
+  --color-ink-subtle: #8a9893;
+  --color-line: #e2e8e5;
+  --color-chart-1: #14935c;
+  --color-chart-2: #c9650e;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --shadow-card: 0 1px 2px rgb(16 40 32 / 0.04), 0 1px 3px rgb(16 40 32 / 0.06);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-surface);
+  color: var(--color-ink);
 }
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: 2px;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-fade-in { animation: fade-in 160ms ease-out; }

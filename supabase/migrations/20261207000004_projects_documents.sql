@@ -124,7 +124,7 @@ create table public.document_revisions (
   id              uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations (id) on delete cascade,
   document_id     uuid not null,
-  revision_number integer not null check (revision_number >= 0),
+  revision_number integer not null default 0 check (revision_number >= 0), -- atribuído por trigger
   change_summary  text not null check (char_length(btrim(change_summary)) between 3 and 2000),
   storage_path    text check (char_length(storage_path) <= 500),
   file_name       text check (char_length(file_name) <= 255),

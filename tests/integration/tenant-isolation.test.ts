@@ -79,7 +79,7 @@ describe("Leitura entre organizações", () => {
     const { data, error } = await alice.client.from(table).select(columns);
     expect(error).toBeNull();
     const leaked = (data ?? []).filter((row) => {
-      const r = row as Record<string, unknown>;
+      const r = row as unknown as Record<string, unknown>;
       return r.organization_id === orgB || (table === "organizations" && r.id === orgB);
     });
     expect(leaked).toHaveLength(0);

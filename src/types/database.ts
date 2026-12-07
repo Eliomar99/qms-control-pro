@@ -25,7 +25,7 @@ export type Database = {
                   }
                   ComputedFields: never
                   Insert: {
-                    "change_summary": string,"checksum_sha256"?: string | null,"created_at"?: string,"created_by"?: string | null,"document_id": string,"file_name"?: string | null,"file_size_bytes"?: number | null,"id"?: string,"mime_type"?: string | null,"organization_id": string,"review_notes"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"revision_number": number,"status"?: Database["public"]['Enums']["revision_status"],"storage_path"?: string | null,"submitted_at"?: string | null
+                    "change_summary": string,"checksum_sha256"?: string | null,"created_at"?: string,"created_by"?: string | null,"document_id": string,"file_name"?: string | null,"file_size_bytes"?: number | null,"id"?: string,"mime_type"?: string | null,"organization_id": string,"review_notes"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"revision_number"?: number,"status"?: Database["public"]['Enums']["revision_status"],"storage_path"?: string | null,"submitted_at"?: string | null
                   }
                   Update: {
                     "change_summary"?: string,"checksum_sha256"?: string | null,"created_at"?: string,"created_by"?: string | null,"document_id"?: string,"file_name"?: string | null,"file_size_bytes"?: number | null,"id"?: string,"mime_type"?: string | null,"organization_id"?: string,"review_notes"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"revision_number"?: number,"status"?: Database["public"]['Enums']["revision_status"],"storage_path"?: string | null,"submitted_at"?: string | null
