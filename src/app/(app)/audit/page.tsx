@@ -9,6 +9,7 @@ import { AuditFilters } from "@/features/audit/components/audit-filters";
 import { describeAction, FIELD_LABELS } from "@/features/audit/labels";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/format";
+import { ROLE_LABELS, SEGMENT_LABELS } from "@/lib/roles";
 import { requirePagePermission } from "@/server/auth/session";
 import { AUDIT_PAGE_SIZE, listAuditLogs } from "@/server/repositories/audit";
 import { listOrgMembers } from "@/server/repositories/memberships";
@@ -23,11 +24,23 @@ const filtersSchema = z.object({
   page: z.coerce.number().int().min(1).max(10000).catch(1),
 });
 
+const VALUE_LABELS: Record<string, Record<string, string>> = {
+  role: ROLE_LABELS,
+  segment: SEGMENT_LABELS,
+  status: { active: "Ativo", suspended: "Suspenso", trialing: "Em teste", past_due: "Pagamento pendente", canceled: "Cancelada", incomplete: "Incompleta" },
+};
+
+function displayValue(key: string, value: unknown): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const v = String(value);
+  return VALUE_LABELS[key]?.[v] ?? v;
+}
+
 function summarize(old: Record<string, unknown> | null, next: Record<string, unknown> | null): string | null {
   if (!old || !next) return null;
   return Object.keys(next)
     .slice(0, 4)
-    .map((k) => `${FIELD_LABELS[k] ?? k}: ${String(old[k] ?? "—")} → ${String(next[k] ?? "—")}`)
+    .map((k) => `${FIELD_LABELS[k] ?? k}: ${displayValue(k, old[k])} → ${displayValue(k, next[k])}`)
     .join(" · ");
 }
 

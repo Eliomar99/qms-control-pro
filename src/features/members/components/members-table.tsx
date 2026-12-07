@@ -65,7 +65,7 @@ export function MembersTable({ members, currentUserId, actorRole, canManageMembe
           <option value="">Todos os perfis</option>
           {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
         </Select>
-        <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "" | "active" | "suspended")} className="sm:w-40" aria-label="Filtrar por situação">
+        <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "" | "active" | "suspended")} className="sm:w-52" aria-label="Filtrar por situação">
           <option value="">Todas as situações</option>
           <option value="active">Ativos</option>
           <option value="suspended">Suspensos</option>
@@ -108,7 +108,7 @@ export function MembersTable({ members, currentUserId, actorRole, canManageMembe
                           value={m.role}
                           disabled={busyId === m.id}
                           onChange={(e) => run(m.id, () => updateMemberRoleAction({ membershipId: m.id, role: e.target.value }))}
-                          className="h-8 w-44 text-xs"
+                          className="h-8 w-52 text-xs"
                           aria-label={`Perfil de ${m.user.email}`}
                         >
                           {!roleOptions.includes(m.role) && <option value={m.role}>{ROLE_LABELS[m.role]}</option>}

@@ -6,7 +6,7 @@ const optionalText = (max: number) =>
     .string()
     .trim()
     .max(max, `Máximo de ${max} caracteres.`)
-    .optional()
+    .nullish()
     .transform((v) => (v ? v : null));
 
 export const segments = ["construction", "industry", "engineering", "energy", "other"] as const;
@@ -16,20 +16,20 @@ export const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS",
 const taxId = z
   .string()
   .trim()
-  .optional()
+  .nullish()
   .transform((v) => (v ? normalizeCnpj(v) : null))
   .refine((v) => v === null || isValidCnpj(v), "CNPJ inválido.");
 
 const state = z
   .string()
-  .optional()
+  .nullish()
   .transform((v) => (v ? v.toUpperCase() : null))
   .refine((v) => v === null || (UFS as readonly string[]).includes(v), "UF inválida.");
 
 const email = z
   .string()
   .trim()
-  .optional()
+  .nullish()
   .transform((v) => (v ? v.toLowerCase() : null))
   .refine((v) => v === null || z.email().safeParse(v).success, "E-mail inválido.");
 
@@ -57,7 +57,7 @@ export const updateOrganizationSchema = z.object({
   state,
   postal_code: z
     .string()
-    .optional()
+    .nullish()
     .transform((v) => (v ? v.replace(/\D/g, "") : null))
     .refine((v) => v === null || /^\d{8}$/.test(v), "CEP inválido."),
   timezone: z.enum(["America/Sao_Paulo", "America/Manaus", "America/Belem", "America/Fortaleza", "America/Recife", "America/Cuiaba", "America/Porto_Velho", "America/Rio_Branco", "America/Noronha"]),

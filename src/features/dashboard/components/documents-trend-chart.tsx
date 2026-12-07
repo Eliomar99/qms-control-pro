@@ -47,7 +47,7 @@ export function DocumentsTrendChart({ data }: { data: Row[] }) {
             <YAxis allowDecimals={false} domain={[0, max]} tick={{ fill: "#5B6B66", fontSize: 12 }} axisLine={false} tickLine={false} width={40} />
             <Tooltip content={TrendTooltip} cursor={{ stroke: "#8A9893", strokeWidth: 1 }} />
             {SERIES.map((s) => (
-              <Line key={s.key} type="monotone" dataKey={s.key} name={s.label} stroke={s.color} strokeWidth={2}
+              <Line key={s.key} type="linear" dataKey={s.key} name={s.label} stroke={s.color} strokeWidth={2}
                 dot={{ r: 4, fill: s.color, stroke: "#fff", strokeWidth: 2 }} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} isAnimationActive={false} />
             ))}
           </LineChart>

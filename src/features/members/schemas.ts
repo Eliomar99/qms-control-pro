@@ -3,7 +3,7 @@ import { z } from "zod";
 export const roleSchema = z.enum(["owner", "admin", "quality_manager", "editor", "viewer"]);
 
 export const inviteSchema = z.object({
-  email: z.email("Informe um e-mail válido.").max(200).transform((v) => v.trim().toLowerCase()),
+  email: z.string().trim().toLowerCase().pipe(z.email("Informe um e-mail válido.").max(200)),
   role: roleSchema.exclude(["owner"], { message: "Selecione um perfil." }),
 });
 

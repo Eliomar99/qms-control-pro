@@ -8,7 +8,7 @@ export const passwordSchema = z
   .regex(/[A-Z]/, "Inclua uma letra maiúscula.")
   .regex(/[0-9]/, "Inclua um número.");
 
-const email = z.email("Informe um e-mail válido.").max(200).transform((v) => v.trim().toLowerCase());
+const email = z.string().trim().toLowerCase().pipe(z.email("Informe um e-mail válido.").max(200));
 
 export const loginSchema = z.object({
   email,

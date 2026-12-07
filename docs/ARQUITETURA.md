@@ -1,0 +1,102 @@
+# Arquitetura e decisões técnicas — Etapa 01
+
+## 1. Princípio central: o banco é a barreira de segurança
+
+Toda regra de acesso é aplicada no PostgreSQL via **Row Level Security**, privilégios por coluna e funções `SECURITY DEFINER` com autorização explícita. O front-end e as Server Actions também verificam permissões, mas só para dar uma boa experiência (esconder botões, redirecionar com mensagem). Se uma dessas verificações falhar ou for contornada, chamando o PostgREST diretamente com o token do usuário, o banco ainda nega o acesso. Os testes de integração exercitam exatamente esse cenário: chamam a API sem filtro de tenant e provam que nada vaza.
+
+A aplicação **nunca** usa a `service_role`/secret key. O cliente de servidor usa a chave publicável + a sessão do usuário (cookies). Assim, toda consulta feita pelo servidor também passa pelo RLS.
+
+## 2. Camadas
+
+| Camada | Local | Responsabilidade |
+|---|---|---|
+| Apresentação | `src/app`, `src/features/*/components`, `src/components` | Rotas, layouts, formulários, estados de carregamento, erro e vazio |
+| Ações / serviços | `src/features/*/actions.ts` | Server Actions: validam com Zod, verificam autenticação e permissão, chamam repositórios, revalidam cache |
+| Acesso a dados | `src/server/repositories/*` | Consultas e RPCs do Supabase; convertem erros do Postgres em `AppError` com mensagem segura |
+| Autorização | `src/server/auth/session.ts` + SQL | Contexto da empresa ativa, permissões do usuário, guards de página e de ação |
+| Validação | `src/features/*/schemas.ts`, constraints SQL | Mesmo schema no navegador e no servidor; constraints no banco como última defesa |
+| Auditoria | triggers + `audit_logs` | Registro automático e imutável |
+| Integrações | Supabase Auth, Storage, Mailpit/SMTP | Isoladas nos clientes de `src/lib/supabase` |
+
+## 3. Multi-tenancy
+
+- Todo registro empresarial tem `organization_id NOT NULL`, com índice.
+- **Chaves estrangeiras compostas** `(id, organization_id)` impedem que um documento aponte para uma obra de outra empresa, mesmo que alguém conheça o UUID (teste: `23503`).
+- `organization_id` **não tem GRANT de UPDATE**: um registro não pode ser "movido" para outra empresa.
+- Funções de autorização (`private.is_org_member`, `private.has_permission`, `private.can_write`) ficam no schema `private`, que não é exposto pelo PostgREST. São `SECURITY DEFINER` para evitar recursão de RLS e só consideram vínculos **ativos**: suspender um usuário corta o acesso na próxima requisição.
+- **Empresa ativa**: cookie httpOnly `qms_active_org`, sempre revalidado contra `memberships` sob RLS. Um cookie adulterado apenas cai para outra empresa do próprio usuário.
+- **Storage**: buckets privados; o primeiro segmento do caminho é o `organization_id` e as políticas verificam permissão nessa empresa. Arquivos de documentos não têm políticas de UPDATE/DELETE.
+
+## 4. Perfis e permissões (RBAC)
+
+| Perfil | Nível | Resumo |
+|---|---|---|
+| Proprietário (`owner`) | 100 | Tudo, incluindo cobrança e exclusão |
+| Administrador (`admin`) | 80 | Tudo, exceto cobrança e exclusão da empresa |
+| Gestor da Qualidade | 60 | Obras e documentos, incluindo aprovação; lê auditoria |
+| Editor | 40 | Cria e revisa documentos |
+| Visualizador | 20 | Somente leitura |
+
+A matriz fica nas tabelas `permissions` e `role_permissions`, que a tela de Permissões lê direto do banco. Regras anti-escalonamento, todas em SQL:
+
+- Ninguém altera o próprio perfil, nem por RPC nem por UPDATE direto (sem GRANT em `memberships`).
+- Só se gerencia ou convida quem tem nível **inferior** ao do ator. Só o proprietário atribui perfis de nível igual ou superior.
+- Convites nunca concedem `owner`.
+- A empresa sempre mantém ao menos um proprietário ativo.
+
+## 5. Convites
+
+- Token de 256 bits gerado no banco. **Só o SHA-256 é armazenado**, e a coluna `token_hash` não tem GRANT de leitura.
+- O link é exibido uma única vez para quem convidou. Se o convidado já tem conta, ele também recebe uma notificação no sistema.
+- O aceite exige: token válido, não expirado (7 dias) e não revogado, e e-mail da conta **igual** ao convidado e **confirmado**.
+- Limite de usuários do plano: membros + convites pendentes válidos.
+- O envio automático do convite por e-mail transacional (Resend ou SMTP) está previsto para a etapa de integrações. Hoje o link é copiado e enviado por quem convidou.
+
+## 6. Documentos e histórico
+
+Nesta etapa existem apenas o banco e os testes; as telas vêm na Etapa 02.
+
+- `document_revisions` é **imutável**: um trigger bloqueia alteração de conteúdo e exclusão, inclusive pela service_role. A numeração (Rev. 00, 01…) é atribuída pelo banco.
+- Status do documento e da revisão mudam **somente** pelas RPCs `submit_revision_for_review`, `review_document_revision` e `set_document_obsolete`.
+- **Segregação de funções**: o autor de uma revisão não pode aprová-la.
+- Uma aprovação nova marca a anterior como `superseded`; nada é apagado. Documentos não são excluídos, são tornados obsoletos, com motivo registrado.
+
+## 7. Auditoria
+
+- Triggers genéricos em `organizations`, `memberships`, `invitations`, `subscriptions`, `projects`, `documents` e `document_revisions` registram criação, alteração (apenas os campos que mudaram) e exclusão, com ator, e-mail, IP e user-agent. O servidor Next.js repassa IP e user-agent nos headers `x-qms-client-ip` e `x-qms-user-agent`.
+- Eventos semânticos complementares: login, logout, troca de empresa e obsolescência de documento.
+- `audit_logs` é append-only: triggers bloqueiam UPDATE, DELETE e TRUNCATE para qualquer papel. Não há FK para `organizations`, então o histórico sobrevive à exclusão da empresa.
+- Segredos nunca entram no log (`token_hash` é removido do diff).
+
+## 8. Assinaturas
+
+- Toda empresa nasce com assinatura `trialing` de 14 dias no plano Starter.
+- `private.can_write` exige permissão **e** assinatura vigente. Com assinatura cancelada ou trial vencido, os dados continuam legíveis, mas novos registros são bloqueados no banco.
+- Limites do plano (usuários, obras) são aplicados por trigger e RPC.
+- A tabela `subscriptions` só é escrita pelo backend de cobrança (webhook com service_role, etapa futura). O cliente apenas lê.
+
+## 9. Dashboard
+
+- `get_dashboard_metrics` é `SECURITY INVOKER`: respeita o RLS do usuário e agrega no banco, numa única ida ao servidor.
+- **Sem números simulados.** RNCs, inspeções e auditorias exibem "—" com a indicação do módulo correspondente. Os gráficos mostram estados vazios até haver registros.
+- **Indicador geral de qualidade (Etapa 01)**: percentual de documentos vigentes (não obsoletos) com revisão aprovada. Vai ser recomposto com RNCs, inspeções e auditorias quando esses módulos existirem.
+- Meses agrupados no fuso horário da empresa (configurável).
+- Paleta dos gráficos validada para contraste ≥ 3:1 e separação para daltonismo (ΔE ≥ 8). Cada gráfico tem visão em tabela.
+
+## 10. Next.js 16
+
+- `middleware` foi renomeado para **`proxy.ts`**. Ele renova a sessão e redireciona rotas protegidas; APIs recebem 401.
+- **Cache Components** está ativo. Conteúdo autenticado fica atrás de `<Suspense>`: o esqueleto estático carrega na hora e os dados chegam em streaming. `createClient()` chama `connection()` para que dados de sessão e de tenant **nunca** sejam pré-renderizados ou armazenados em cache.
+- Server Actions retornam `ActionResult` tipado. Erros de domínio do banco (códigos `P0001`, `P0002`, `22023`, `42501`) já vêm com mensagem em português. Outros erros são logados no servidor e o usuário vê uma mensagem genérica.
+
+## 11. CNPJ alfanumérico
+
+A validação aceita o CNPJ numérico e o **alfanumérico** (IN RFB nº 2.229/2024, vigente desde julho de 2026). O cálculo é implementado em TypeScript (formulários) e em SQL (`private.is_valid_cnpj`, constraint da tabela), e os testes cobrem os dois.
+
+## 12. Pendências conhecidas e próximos passos
+
+- **Etapa 02**: telas de Obras e Documentos (upload de revisões no bucket `documents`, fluxo de aprovação), com as rotas `/projects` e `/documents` já referenciadas pela busca global.
+- E-mail transacional para convites; SMTP de produção.
+- Gateway de pagamento e webhooks de assinatura.
+- MFA (TOTP) e perfis personalizados.
+- Os preços dos planos são configuração inicial e dependem de validação comercial.
