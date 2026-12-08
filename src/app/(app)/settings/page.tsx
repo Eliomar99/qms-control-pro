@@ -6,6 +6,7 @@ import { LogoUploader } from "@/features/organizations/components/logo-uploader"
 import { SubscriptionCard } from "@/features/organizations/components/subscription-card";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
+import { getStorageUsage } from "@/server/repositories/evidences";
 import { can, requirePagePermission } from "@/server/auth/session";
 import { getLogoSignedUrl, getOrganization } from "@/server/repositories/organizations";
 import { getSubscriptionWithUsage } from "@/server/repositories/subscriptions";
@@ -16,9 +17,10 @@ export default async function SettingsPage() {
   const ctx = await requirePagePermission("org.read");
   const supabase = await createClient();
   const org = await getOrganization(supabase, ctx.organization.id);
-  const [logoUrl, billing] = await Promise.all([
+  const [logoUrl, billing, storage] = await Promise.all([
     getLogoSignedUrl(supabase, org.logo_path),
     can(ctx, "billing.read") ? getSubscriptionWithUsage(supabase, org.id) : Promise.resolve(null),
+    can(ctx, "billing.read") ? getStorageUsage(supabase, org.id).catch(() => null) : Promise.resolve(null),
   ]);
   const canEdit = can(ctx, "org.update");
 
@@ -45,7 +47,7 @@ export default async function SettingsPage() {
             </CardBody>
           </Card>
         </div>
-        <div>{billing && <SubscriptionCard subscription={billing.subscription} usage={billing.usage} />}</div>
+        <div>{billing && <SubscriptionCard subscription={billing.subscription} usage={{ ...billing.usage, storageBytes: storage?.used_bytes ?? null }} />}</div>
       </div>
     </div>
   );

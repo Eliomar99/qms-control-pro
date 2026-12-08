@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useToast } from "@/components/ui/toast";
+import { EvidenceGallery, type EvidenceView } from "@/features/evidences/components/evidence-gallery";
 import { cn } from "@/lib/utils";
 import type { InspectionItem } from "@/server/repositories/inspections";
 import { ITEM_RESULTS, ITEM_RESULT_LABELS, ITEM_RESULT_TONES, type InspectionStatus, type ItemResult } from "../labels";
@@ -20,7 +21,9 @@ const RESULT_STYLES: Record<Exclude<ItemResult, "pending">, string> = {
   not_applicable: "border-ink-subtle bg-surface text-ink",
 };
 
-function ItemRow({ item, status, canManage, index }: { item: InspectionItem; status: InspectionStatus; canManage: boolean; index: number }) {
+function ItemRow({ item, status, canManage, index, orgId, evidences }: {
+  item: InspectionItem; status: InspectionStatus; canManage: boolean; index: number; orgId: string; evidences: EvidenceView[];
+}) {
   const router = useRouter();
   const toast = useToast();
   const [pending, startTransition] = useTransition();
@@ -72,6 +75,9 @@ function ItemRow({ item, status, canManage, index }: { item: InspectionItem; sta
           )}
         </div>
       </div>
+      {(editable || evidences.length > 0) && (
+        <EvidenceGallery kind="inspection-item" parentId={item.id} orgId={orgId} items={evidences} canEdit={editable} size="sm" />
+      )}
       {executing && (choice === "nonconforming" || item.notes) && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
           <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000}
@@ -84,8 +90,9 @@ function ItemRow({ item, status, canManage, index }: { item: InspectionItem; sta
   );
 }
 
-export function Checklist({ inspectionId, status, items, canManage, hasTemplate }: {
-  inspectionId: string; status: InspectionStatus; items: InspectionItem[]; canManage: boolean; hasTemplate: boolean;
+export function Checklist({ inspectionId, orgId, status, items, evidences, canManage, hasTemplate }: {
+  inspectionId: string; orgId: string; status: InspectionStatus; items: InspectionItem[];
+  evidences: Record<string, EvidenceView[]>; canManage: boolean; hasTemplate: boolean;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -120,7 +127,8 @@ export function Checklist({ inspectionId, status, items, canManage, hasTemplate 
           ) : undefined} />
       ) : (
         <ol className="divide-y divide-line" aria-label="Itens do checklist">
-          {items.map((item, i) => <ItemRow key={`${item.id}-${item.result}-${item.notes ?? ""}`} item={item} status={status} canManage={canManage} index={i} />)}
+          {items.map((item, i) => <ItemRow key={`${item.id}-${item.result}-${item.notes ?? ""}`} item={item} status={status} canManage={canManage} index={i}
+              orgId={orgId} evidences={evidences[item.id] ?? []} />)}
         </ol>
       )}
       {editable && (

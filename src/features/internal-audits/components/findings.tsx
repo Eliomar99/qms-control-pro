@@ -14,6 +14,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Alert } from "@/components/ui/alert";
 import { useToast } from "@/components/ui/toast";
+import { EvidenceGallery, type EvidenceView } from "@/features/evidences/components/evidence-gallery";
 import type { AuditFinding } from "@/server/repositories/internal-audits";
 import { FINDING_TYPES, FINDING_TYPE_LABELS, FINDING_TYPE_TONES, type AuditStatus } from "../labels";
 import { findingSchema, type FindingInput, type FindingValues } from "../schemas";
@@ -56,7 +57,10 @@ function AddFindingDialog({ auditId }: { auditId: string }) {
   );
 }
 
-export function Findings({ auditId, status, findings, canManage }: { auditId: string; status: AuditStatus; findings: AuditFinding[]; canManage: boolean }) {
+export function Findings({ auditId, orgId, status, findings, evidences, canManage }: {
+  auditId: string; orgId: string; status: AuditStatus; findings: AuditFinding[];
+  evidences: Record<string, EvidenceView[]>; canManage: boolean;
+}) {
   const router = useRouter();
   const toast = useToast();
   const [pending, startTransition] = useTransition();
@@ -80,6 +84,11 @@ export function Findings({ auditId, status, findings, canManage }: { auditId: st
                 </div>
                 <p className="whitespace-pre-line text-sm text-ink">{f.description}</p>
                 {f.evidence && <p className="whitespace-pre-line text-xs text-ink-muted">Evidência: {f.evidence}</p>}
+                {(editable || (evidences[f.id]?.length ?? 0) > 0) && (
+                  <div className="pt-1">
+                    <EvidenceGallery kind="audit-finding" parentId={f.id} orgId={orgId} items={evidences[f.id] ?? []} canEdit={editable} size="sm" />
+                  </div>
+                )}
               </div>
               {editable && (
                 <Button size="sm" variant="ghost" aria-label="Remover constatação" disabled={pending}

@@ -1,5 +1,5 @@
 /**
- * Teste ponta a ponta (navegador real) dos fluxos das Etapas 01, 02 e 03.
+ * Teste ponta a ponta (navegador real) dos fluxos das Etapas 01 a 04.
  * Pré-requisitos: `npx supabase start` e a aplicação rodando em BASE_URL.
  *   node tests/e2e/smoke.e2e.mjs
  * Variáveis: BASE_URL (padrão http://localhost:3000), MAILPIT_URL (padrão http://127.0.0.1:54324),
@@ -29,6 +29,18 @@ function randomCnpj() {
   const d1 = dv(base, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
   const d2 = dv(base + d1, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
   return base + d1 + d2;
+}
+
+/** PNG 1x1 válido, usado como foto de evidência. */
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
+async function attachEvidence(page, trigger, name, caption) {
+  await trigger.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator('input[type="file"]').setInputFiles({ name, mimeType: "image/png", buffer: PNG });
+  await dialog.getByLabel("Legenda (opcional)").fill(caption);
+  await dialog.getByRole("button", { name: "Anexar", exact: true }).click();
+  await page.getByRole("button", { name: `Ver evidência: ${caption}` }).waitFor();
 }
 
 let step = 0;
@@ -386,6 +398,7 @@ try {
     await a.getByLabel(`Observação do item ${total}`).fill("Cura úmida não iniciada após 24 h da concretagem.");
     await a.getByRole("button", { name: "Salvar observação" }).click();
     await a.getByText(`${total} de ${total} itens avaliados`).waitFor();
+    await attachEvidence(a, a.getByRole("button", { name: "Anexar evidência" }).last(), "laje-cura.png", "Laje sem cura úmida");
     await shot(a, "15-inspecao-checklist");
   });
 
@@ -418,6 +431,9 @@ try {
     await b.getByText("RNC atualizada.").waitFor();
     await b.getByRole("button", { name: "Definir plano de ação" }).click();
     await b.getByText("RNC em plano de ação.").waitFor();
+    // Evidência da inspeção de origem aparece na RNC; o responsável anexa a evidência da ação.
+    await b.getByRole("button", { name: "Ver evidência: Laje sem cura úmida" }).waitFor();
+    await attachEvidence(b, b.getByRole("button", { name: "Anexar evidência" }), "cura-implantada.png", "Cura úmida implantada");
     await b.getByRole("button", { name: "Enviar para verificação" }).click();
     await b.getByText("RNC enviada para verificação de eficácia.").waitFor();
     // Segregação de funções: o responsável pelo tratamento não verifica a eficácia.
@@ -433,7 +449,15 @@ try {
     await a.getByText("RNC encerrada.").waitFor();
     await a.getByText(`Ação considerada eficaz por ${ana.name}`, { exact: false }).waitFor();
     assert.equal(await a.getByRole("button", { name: "Editar tratamento" }).count(), 0, "RNC encerrada fica somente leitura");
+    assert.equal(await a.getByRole("button", { name: "Anexar evidência" }).count(), 0, "evidências preservadas após o encerramento");
     await shot(a, "16-rnc-encerrada");
+    await a.getByRole("button", { name: "Ver evidência: Cura úmida implantada" }).click();
+    const viewer = a.getByRole("dialog");
+    await viewer.getByRole("img", { name: "Cura úmida implantada" }).waitFor();
+    assert.equal(await viewer.getByRole("button", { name: "Remover" }).count(), 0);
+    await viewer.getByRole("link", { name: "Baixar" }).waitFor();
+    await shot(a, "20-evidencia");
+    await viewer.getByRole("button", { name: "Fechar", exact: true }).last().click();
   });
 
   await check("RNC registrada manualmente entra na lista de pendentes", async () => {
@@ -492,6 +516,10 @@ try {
     await a.getByLabel("Busca global").fill("Bloco cerâmico");
     await a.getByRole("option").filter({ hasText: /RNC-\d{4}-\d{4}/ }).click();
     await a.waitForURL(/\/non-conformities\//);
+    await a.goto(`${BASE}/audit?entity=evidence_files`);
+    await a.getByText("Arquivo: cura-implantada.png — Cura úmida implantada").first().waitFor();
+    await a.goto(`${BASE}/settings`);
+    await a.getByText("Armazenamento (documentos e evidências)").waitFor();
     await a.goto(`${BASE}/audit?entity=non_conformities`);
     await a.getByText("RNC alterado(a)").first().waitFor();
     await a.getByText("Situação: Verificação de eficácia → Encerrada").first().waitFor();

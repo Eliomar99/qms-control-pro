@@ -78,6 +78,10 @@ function summarize(old: Record<string, unknown> | null, next: Record<string, unk
 function details(e: { old_data: Record<string, unknown> | null; new_data: Record<string, unknown> | null; metadata: Record<string, unknown> | null; entity_type: string }) {
   const diff = summarize(e.old_data, e.new_data, e.entity_type);
   if (diff) return diff;
+  const row = e.new_data ?? e.old_data;
+  if (e.entity_type === "evidence_files" && typeof row?.file_name === "string") {
+    return `Arquivo: ${row.file_name}${typeof row.caption === "string" ? ` — ${row.caption}` : ""}`;
+  }
   const m = e.metadata ?? {};
   if (typeof m.reason === "string") return `Motivo: ${m.reason}`;
   if (typeof m.file_name === "string") return `Arquivo: ${m.file_name}${typeof m.revision_number === "number" ? ` (Rev. ${String(m.revision_number).padStart(2, "0")})` : ""}`;

@@ -18,6 +18,8 @@ import { formatDateOnly, formatDateTime, todayIso } from "@/lib/format";
 import { can, requirePagePermission } from "@/server/auth/session";
 import { getNc, type NcDetail } from "@/server/repositories/non-conformities";
 import { memberOptions, projectOptions } from "@/server/options";
+import { listEvidences, listNcOriginEvidences } from "@/server/repositories/evidences";
+import { EvidenceGallery } from "@/features/evidences/components/evidence-gallery";
 
 export const metadata: Metadata = { title: "RNC" };
 
@@ -55,6 +57,10 @@ export default async function NcPage({ params }: PageProps<"/non-conformities/[i
     : [[], []];
   const overdue = !finished && !!nc.due_date && nc.due_date < todayIso(ctx.organization.timezone);
   const isResponsible = nc.responsible_id === ctx.userId;
+  const [evidences, originEvidences] = await Promise.all([
+    listEvidences(supabase, ctx.organization.id, "nc", [nc.id]).then((m) => m.get(nc.id) ?? []),
+    nc.origin === "inspection" || nc.origin === "audit" ? listNcOriginEvidences(supabase, ctx.organization.id, nc.id) : Promise.resolve([]),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -122,6 +128,25 @@ export default async function NcPage({ params }: PageProps<"/non-conformities/[i
           </CardBody>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader title="Evidências" description={finished
+          ? "Registro encerrado: as evidências estão preservadas e não podem ser alteradas."
+          : "Fotos da não conformidade, da disposição e da eficácia da ação corretiva."} />
+        <CardBody className="space-y-4">
+          <EvidenceGallery kind="nc" parentId={nc.id} orgId={ctx.organization.id} items={evidences}
+            canEdit={canUpdate && !finished} emptyText="Nenhuma evidência anexada." />
+          {originEvidences.length > 0 && (
+            <div className="border-t border-line pt-4">
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-subtle">
+                Evidências da {nc.origin === "inspection" ? "inspeção" : "auditoria"} de origem
+              </h3>
+              <EvidenceGallery kind={nc.origin === "inspection" ? "inspection-item" : "audit-finding"} parentId={nc.id}
+                orgId={ctx.organization.id} items={originEvidences} canEdit={false} />
+            </div>
+          )}
+        </CardBody>
+      </Card>
 
       <Card>
         <CardHeader title="Linha do tempo" description="Registro imutável de cada etapa do tratamento." />

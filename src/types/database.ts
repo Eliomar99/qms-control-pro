@@ -127,6 +127,50 @@ isOneToOne: false
       referencedColumns: ["id","organization_id"]
     }
                   ]
+                },"evidence_files": {
+                  Row: {
+                    "audit_finding_id": string | null,"caption": string | null,"checksum_sha256": string | null,"created_at": string,"file_name": string,"file_size_bytes": number,"id": string,"inspection_item_id": string | null,"mime_type": string,"non_conformity_id": string | null,"organization_id": string,"storage_path": string,"uploaded_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "audit_finding_id"?: string | null,"caption"?: string | null,"checksum_sha256"?: string | null,"created_at"?: string,"file_name": string,"file_size_bytes"?: number,"id"?: string,"inspection_item_id"?: string | null,"mime_type"?: string,"non_conformity_id"?: string | null,"organization_id": string,"storage_path": string,"uploaded_by"?: string | null
+                  }
+                  Update: {
+                    "audit_finding_id"?: string | null,"caption"?: string | null,"checksum_sha256"?: string | null,"created_at"?: string,"file_name"?: string,"file_size_bytes"?: number,"id"?: string,"inspection_item_id"?: string | null,"mime_type"?: string,"non_conformity_id"?: string | null,"organization_id"?: string,"storage_path"?: string,"uploaded_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "evidence_files_audit_finding_id_organization_id_fkey"
+      columns: ["audit_finding_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "audit_findings"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "evidence_files_inspection_item_id_organization_id_fkey"
+      columns: ["inspection_item_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "inspection_items"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "evidence_files_non_conformity_id_organization_id_fkey"
+      columns: ["non_conformity_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "non_conformities"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "evidence_files_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "evidence_files_uploaded_by_fkey"
+      columns: ["uploaded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"inspection_items": {
                   Row: {
                     "created_at": string,"criterion": string | null,"description": string,"id": string,"inspection_id": string,"non_conformity_id": string | null,"notes": string | null,"organization_id": string,"position": number,"result": Database["public"]['Enums']["inspection_item_result"],"updated_at": string
@@ -595,6 +639,9 @@ isOneToOne: false
                            },
 "get_my_permissions":
 { Args: { "p_org": string }; Returns: (string)[]
+                           },
+"get_storage_usage":
+{ Args: { "p_org": string }; Returns: Json
                            },
 "global_search":
 { Args: { "p_org": string,"p_query": string }; Returns: {

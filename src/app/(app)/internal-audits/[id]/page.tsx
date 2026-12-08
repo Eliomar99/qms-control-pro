@@ -10,6 +10,7 @@ import { DetailItem, DetailList } from "@/components/ui/detail-list";
 import { AuditFormDialog } from "@/features/internal-audits/components/audit-form-dialog";
 import { AuditWorkflow } from "@/features/internal-audits/components/audit-workflow";
 import { Findings } from "@/features/internal-audits/components/findings";
+import { listEvidences } from "@/server/repositories/evidences";
 import { AUDIT_STATUS_LABELS, AUDIT_STATUS_TONES, AUDIT_TYPE_LABELS } from "@/features/internal-audits/labels";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateOnly, formatDateTime, todayIso } from "@/lib/format";
@@ -28,6 +29,7 @@ export default async function AuditPage({ params }: PageProps<"/internal-audits/
   if (!audit) notFound();
 
   const canManage = can(ctx, "quality_audits.manage");
+  const evidences = Object.fromEntries(await listEvidences(supabase, ctx.organization.id, "audit-finding", audit.findings.map((f) => f.id)));
   const editable = canManage && audit.status === "planned";
   const [projects, members] = editable
     ? await Promise.all([can(ctx, "projects.read") ? projectOptions(supabase, ctx.organization.id) : Promise.resolve([]), memberOptions(supabase, ctx.organization.id)])
@@ -86,7 +88,7 @@ export default async function AuditPage({ params }: PageProps<"/internal-audits/
 
       <Card>
         <CardHeader title="Constatações" description={`${audit.findings.length} registrada(s) · ${ncFindings} não conformidade(s)`} />
-        <Findings auditId={audit.id} status={audit.status} findings={audit.findings} canManage={canManage} />
+        <Findings auditId={audit.id} orgId={ctx.organization.id} status={audit.status} findings={audit.findings} evidences={evidences} canManage={canManage} />
       </Card>
     </div>
   );

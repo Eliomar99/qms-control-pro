@@ -141,9 +141,27 @@ Um upload recusado no passo 2 deixa um objeto órfão no Storage (o usuário nã
 
 **Testes:** `tests/integration/quality.test.ts` (27 casos: permissões por perfil, isolamento entre empresas, códigos, fluxo e segregação da RNC, linha do tempo imutável, guardas de status, geração de RNC por inspeção e auditoria, notificações, busca e métricas), `tests/unit/quality.test.ts` (schemas), E2E passos 28–34 (inspeção reprovada → RNC → tratamento pelo responsável → encerramento por outro gestor; RNC manual; auditoria com constatação; dashboard, busca e trilha).
 
-## 14. Pendências conhecidas e próximos passos
+## 14. Etapa 04 — Evidências
 
-- Anexos/evidências (fotos) em RNCs, itens de inspeção e constatações.
+**Onde:** galeria de evidências na RNC (card "Evidências", que também exibe as evidências do item de inspeção ou da constatação que originou a RNC), em cada item do checklist e em cada constatação de auditoria. Fotos (JPG, PNG, WebP) e PDF, até 15 MB cada, no máximo 20 por registro.
+
+**Fluxo (mesmas 3 barreiras dos documentos):**
+1. O navegador envia direto ao bucket privado `evidences`, em `<org>/<tipo>/<registro>/<uuid>/<arquivo>` (`tipo` = `nc`, `inspection-item` ou `audit-finding`). A política de INSERT só aceita se o registro existir na empresa, estiver **aberto** (RNC não encerrada/cancelada; inspeção programada ou em execução; auditoria em andamento) e o usuário tiver a permissão de escrita do módulo. Não há UPDATE/DELETE no Storage.
+2. A Server Action confere a assinatura binária com a extensão e calcula o SHA-256.
+3. O gatilho `validate_evidence_insert` confere pasta, autoria do upload (`owner_id`), MIME, situação do registro, limite por registro e cota; tamanho e tipo vêm do Storage (colunas sem GRANT de escrita).
+
+**Remoção:** só enquanto o registro está aberto, e remove apenas o vínculo. O arquivo continua no Storage, e a trilha de auditoria guarda a inclusão e a remoção (`evidence_file.created/deleted`, com nome e legenda). Depois do encerramento as evidências ficam congeladas.
+
+**Leitura:** URLs assinadas de 10 minutos emitidas no servidor sob o RLS do usuário; quem lê o módulo vê as evidências.
+
+**Cota de armazenamento:** `plans.max_storage_mb` passou a ser aplicado. A soma dos objetos dos buckets `documents` e `evidences` da empresa é verificada ao registrar uma revisão com arquivo ou uma evidência (`private.enforce_storage_quota`); o uso aparece no card de assinatura (`get_storage_usage`). Uploads recusados contam na cota até a limpeza de órfãos.
+
+**Correção de integridade:** `inspection_items` e `audit_findings` ganharam a chave `(id, organization_id)` usada pelas FKs compostas.
+
+**Testes:** `tests/integration/evidences.test.ts` (13 casos), `tests/unit/evidences.test.ts`; E2E: foto anexada a item de inspeção, exibida na RNC gerada, evidência da ação anexada pelo responsável, congelamento após o encerramento, visualizador, trilha e uso de armazenamento.
+
+## 15. Pendências conhecidas e próximos passos
+
 - Modelos de checklist configuráveis por empresa (hoje: modelos sugeridos fixos por tipo).
 - Relatórios em PDF de inspeção e auditoria; programação recorrente de inspeções.
 - Pré-visualização de PDF no navegador e comparação entre revisões.

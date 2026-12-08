@@ -19,6 +19,7 @@ import { formatDateOnly, formatDateTime, todayIso } from "@/lib/format";
 import { can, requirePagePermission } from "@/server/auth/session";
 import { getInspection } from "@/server/repositories/inspections";
 import { memberOptions } from "@/server/options";
+import { listEvidences } from "@/server/repositories/evidences";
 
 export const metadata: Metadata = { title: "Inspeção" };
 
@@ -32,7 +33,11 @@ export default async function InspectionPage({ params }: PageProps<"/inspections
 
   const canManage = can(ctx, "inspections.manage");
   const open = ins.status === "scheduled" || ins.status === "in_progress";
-  const members = canManage && open ? await memberOptions(supabase, ctx.organization.id) : [];
+  const [members, evidenceMap] = await Promise.all([
+    canManage && open ? memberOptions(supabase, ctx.organization.id) : Promise.resolve([]),
+    listEvidences(supabase, ctx.organization.id, "inspection-item", ins.items.map((i) => i.id)),
+  ]);
+  const evidences = Object.fromEntries(evidenceMap);
   const type = ins.inspection_type as InspectionType;
   const pendingItems = ins.items.filter((i) => i.result === "pending").length;
   const ncs = ins.items.filter((i) => i.nc).length;
@@ -90,7 +95,8 @@ export default async function InspectionPage({ params }: PageProps<"/inspections
 
       <Card>
         <CardHeader title="Checklist" description={open ? "Itens a verificar e critérios de aceitação." : "Registro final da inspeção (somente leitura)."} />
-        <Checklist inspectionId={ins.id} status={ins.status} items={ins.items} canManage={canManage} hasTemplate={!!CHECKLIST_TEMPLATES[type]?.length} />
+        <Checklist inspectionId={ins.id} orgId={ctx.organization.id} status={ins.status} items={ins.items} evidences={evidences}
+          canManage={canManage} hasTemplate={!!CHECKLIST_TEMPLATES[type]?.length} />
       </Card>
       {ncs > 0 && (
         <p className="text-xs"><Link href={`/non-conformities?q=${encodeURIComponent(ins.code)}`} className="text-brand-700 hover:underline">Ver RNCs geradas por esta inspeção</Link></p>

@@ -117,3 +117,45 @@ export async function createRevisionWithFile(user: TestUser, orgId: string, docu
   if (error) throw error;
   return data;
 }
+
+/** PNG 1x1 válido (assinatura binária real). */
+export const PNG_BYTES = Uint8Array.from(Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
+
+export type EvidenceKind = "nc" | "inspection-item" | "audit-finding";
+
+/** Envia uma evidência à pasta do registro pelo Storage real e retorna o caminho. */
+export async function uploadEvidence(
+  user: TestUser,
+  orgId: string,
+  kind: EvidenceKind,
+  parentId: string,
+  opts: { name?: string; contentType?: string; bytes?: Uint8Array } = {},
+) {
+  const name = opts.name ?? "foto.png";
+  const path = `${orgId}/${kind}/${parentId}/${randomUUID()}/${name}`;
+  const { error } = await user.client.storage
+    .from("evidences")
+    .upload(path, opts.bytes ?? PNG_BYTES, { contentType: opts.contentType ?? "image/png", upsert: false });
+  return { path, error };
+}
+
+const PARENT_COLUMN = { nc: "non_conformity_id", "inspection-item": "inspection_item_id", "audit-finding": "audit_finding_id" } as const;
+
+/** Registra a evidência (insert sob RLS) para um caminho já enviado. */
+export function insertEvidence(user: TestUser, orgId: string, kind: EvidenceKind, parentId: string, path: string, extra: Record<string, unknown> = {}) {
+  return user.client
+    .from("evidence_files")
+    .insert({ organization_id: orgId, [PARENT_COLUMN[kind]]: parentId, storage_path: path, file_name: path.split("/").pop()!, ...extra } as never)
+    .select("id, mime_type, file_size_bytes, uploaded_by")
+    .single();
+}
+
+/** Fluxo completo: upload + registro. */
+export async function attachEvidence(user: TestUser, orgId: string, kind: EvidenceKind, parentId: string) {
+  const { path, error: upErr } = await uploadEvidence(user, orgId, kind, parentId);
+  if (upErr) throw upErr;
+  const { data, error } = await insertEvidence(user, orgId, kind, parentId, path);
+  if (error) throw error;
+  return { ...data, path };
+}

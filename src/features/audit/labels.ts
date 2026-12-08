@@ -11,6 +11,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   inspection_items: "Item de inspeção",
   quality_audits: "Auditoria interna",
   audit_findings: "Constatação de auditoria",
+  evidence_files: "Evidência",
   session: "Sessão",
 };
 

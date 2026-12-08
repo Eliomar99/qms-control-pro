@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 /** Modal acessível baseado em <dialog> (foco, ESC e backdrop nativos). */
-const SIZES = { md: "w-[min(92vw,30rem)]", lg: "w-[min(94vw,44rem)]" } as const;
+const SIZES = { md: "w-[min(92vw,30rem)]", lg: "w-[min(94vw,44rem)]", xl: "w-[min(96vw,64rem)]" } as const;
 
 export function Modal({ open, onClose, title, description, children, footer, size = "md" }: {
   open: boolean;
