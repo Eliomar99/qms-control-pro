@@ -3,12 +3,13 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ListChecks, Plus, Trash2 } from "lucide-react";
+import { ListChecks, ListPlus, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input, Textarea } from "@/components/ui/input";
+import { Input, Select, Textarea } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useToast } from "@/components/ui/toast";
+import { applyTemplateAction } from "@/features/checklist-templates/actions";
 import { EvidenceGallery, type EvidenceView } from "@/features/evidences/components/evidence-gallery";
 import { cn } from "@/lib/utils";
 import type { InspectionItem } from "@/server/repositories/inspections";
@@ -90,9 +91,30 @@ function ItemRow({ item, status, canManage, index, orgId, evidences }: {
   );
 }
 
-export function Checklist({ inspectionId, orgId, status, items, evidences, canManage, hasTemplate }: {
+export interface TemplateOption { id: string; label: string }
+
+function ApplyTemplate({ inspectionId, templates }: { inspectionId: string; templates: TemplateOption[] }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [pending, startTransition] = useTransition();
+  const [templateId, setTemplateId] = useState(templates[0]?.id ?? "");
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <Select value={templateId} onChange={(e) => setTemplateId(e.target.value)} aria-label="Modelo de checklist" className="sm:w-80">
+        {templates.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+      </Select>
+      <Button variant="secondary" loading={pending} disabled={!templateId} onClick={() => startTransition(async () => {
+        const res = await applyTemplateAction(inspectionId, templateId);
+        toast(res.ok ? "success" : "error", res.ok ? res.message ?? "Aplicado." : res.error);
+        if (res.ok) router.refresh();
+      })}><ListPlus className="size-4" /> Aplicar modelo</Button>
+    </div>
+  );
+}
+
+export function Checklist({ inspectionId, orgId, status, items, evidences, templates, canManage, hasTemplate }: {
   inspectionId: string; orgId: string; status: InspectionStatus; items: InspectionItem[];
-  evidences: Record<string, EvidenceView[]>; canManage: boolean; hasTemplate: boolean;
+  evidences: Record<string, EvidenceView[]>; templates: TemplateOption[]; canManage: boolean; hasTemplate: boolean;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -118,7 +140,7 @@ export function Checklist({ inspectionId, orgId, status, items, evidences, canMa
       {items.length === 0 ? (
         <EmptyState icon={ListChecks} title="Checklist vazio"
           description={editable ? "Adicione os itens a verificar ou use o checklist sugerido para o tipo de inspeção." : "Nenhum item registrado."}
-          action={editable && hasTemplate ? (
+          action={editable && templates.length ? <ApplyTemplate inspectionId={inspectionId} templates={templates} /> : editable && hasTemplate ? (
             <Button variant="secondary" loading={pending} onClick={() => startTransition(async () => {
               const res = await addTemplateItemsAction(inspectionId);
               toast(res.ok ? "success" : "error", res.ok ? res.message ?? "Itens adicionados." : res.error);
@@ -130,6 +152,12 @@ export function Checklist({ inspectionId, orgId, status, items, evidences, canMa
           {items.map((item, i) => <ItemRow key={`${item.id}-${item.result}-${item.notes ?? ""}`} item={item} status={status} canManage={canManage} index={i}
               orgId={orgId} evidences={evidences[item.id] ?? []} />)}
         </ol>
+      )}
+      {editable && items.length > 0 && templates.length > 0 && (
+        <div className="flex flex-col gap-2 border-t border-line px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-ink-muted">Acrescentar os itens de um modelo da empresa ao fim do checklist:</p>
+          <ApplyTemplate inspectionId={inspectionId} templates={templates} />
+        </div>
       )}
       {editable && (
         <form onSubmit={(e) => { e.preventDefault(); add(); }} className="flex flex-col gap-2 border-t border-line bg-surface/50 px-5 py-4 lg:flex-row">

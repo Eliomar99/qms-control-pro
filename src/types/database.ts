@@ -51,6 +51,52 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"checklist_template_items": {
+                  Row: {
+                    "created_at": string,"criterion": string | null,"description": string,"id": string,"organization_id": string,"position": number,"template_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"criterion"?: string | null,"description": string,"id"?: string,"organization_id": string,"position"?: number,"template_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"criterion"?: string | null,"description"?: string,"id"?: string,"organization_id"?: string,"position"?: number,"template_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checklist_template_items_template_id_organization_id_fkey"
+      columns: ["template_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "checklist_templates"
+      referencedColumns: ["id","organization_id"]
+    }
+                  ]
+                },"checklist_templates": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"description": string | null,"id": string,"inspection_type": string | null,"is_active": boolean,"name": string,"organization_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"description"?: string | null,"id"?: string,"inspection_type"?: string | null,"is_active"?: boolean,"name": string,"organization_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"description"?: string | null,"id"?: string,"inspection_type"?: string | null,"is_active"?: boolean,"name"?: string,"organization_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checklist_templates_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checklist_templates_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"document_revisions": {
                   Row: {
                     "change_summary": string,"checksum_sha256": string | null,"created_at": string,"created_by": string | null,"document_id": string,"file_name": string | null,"file_size_bytes": number | null,"id": string,"mime_type": string | null,"organization_id": string,"review_notes": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"revision_number": number,"status": Database["public"]['Enums']["revision_status"],"storage_path": string | null,"submitted_at": string | null
@@ -606,6 +652,9 @@ isOneToOne: false
             "accept_invitation":
 { Args: { "p_token": string }; Returns: string
                            },
+"apply_checklist_template":
+{ Args: { "p_inspection_id": string,"p_template_id": string }; Returns: number
+                           },
 "cancel_document_revision":
 { Args: { "p_reason": string,"p_revision_id": string }; Returns: undefined
                            },
@@ -656,6 +705,9 @@ isOneToOne: false
                            },
 "log_document_download":
 { Args: { "p_revision_id": string }; Returns: undefined
+                           },
+"log_report_generated":
+{ Args: { "p_entity": string,"p_id": string,"p_org": string }; Returns: undefined
                            },
 "remove_member":
 { Args: { "p_membership_id": string }; Returns: undefined

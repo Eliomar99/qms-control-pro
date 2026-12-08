@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
+import { ReportLink } from "@/components/ui/report-link";
 import { DetailItem, DetailList } from "@/components/ui/detail-list";
 import { Checklist } from "@/features/inspections/components/checklist";
 import { InspectionFormDialog } from "@/features/inspections/components/inspection-form-dialog";
@@ -20,6 +21,7 @@ import { can, requirePagePermission } from "@/server/auth/session";
 import { getInspection } from "@/server/repositories/inspections";
 import { memberOptions } from "@/server/options";
 import { listEvidences } from "@/server/repositories/evidences";
+import { listTemplates } from "@/server/repositories/checklist-templates";
 
 export const metadata: Metadata = { title: "Inspeção" };
 
@@ -33,10 +35,16 @@ export default async function InspectionPage({ params }: PageProps<"/inspections
 
   const canManage = can(ctx, "inspections.manage");
   const open = ins.status === "scheduled" || ins.status === "in_progress";
-  const [members, evidenceMap] = await Promise.all([
+  const [members, evidenceMap, templateList] = await Promise.all([
     canManage && open ? memberOptions(supabase, ctx.organization.id) : Promise.resolve([]),
     listEvidences(supabase, ctx.organization.id, "inspection-item", ins.items.map((i) => i.id)),
+    canManage && open ? listTemplates(supabase, ctx.organization.id, { activeOnly: true }) : Promise.resolve([]),
   ]);
+  // Modelos do mesmo tipo da inspeção primeiro; modelos vazios não são oferecidos.
+  const templates = templateList
+    .filter((t) => t.itemCount > 0)
+    .sort((a, b) => Number(b.inspection_type === ins.inspection_type) - Number(a.inspection_type === ins.inspection_type))
+    .map((t) => ({ id: t.id, label: `${t.name} (${t.itemCount} ite${t.itemCount === 1 ? "m" : "ns"})` }));
   const evidences = Object.fromEntries(evidenceMap);
   const type = ins.inspection_type as InspectionType;
   const pendingItems = ins.items.filter((i) => i.result === "pending").length;
@@ -56,8 +64,9 @@ export default async function InspectionPage({ params }: PageProps<"/inspections
             </div>
             <p className="mt-1 text-xs text-ink-subtle"><span className="font-mono">{ins.code}</span> · {INSPECTION_TYPE_LABELS[type] ?? ins.inspection_type}</p>
           </div>
-          {canManage && open && (
-            <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
+            {canManage && open  && (
+              <>
               <InspectionWorkflow id={ins.id} status={ins.status} pendingItems={pendingItems} totalItems={ins.items.length} />
               {ins.status === "scheduled" && (
                 <InspectionFormDialog projects={ins.project ? [{ id: ins.project.id, label: `${ins.project.code} · ${ins.project.name}` }] : []}
@@ -66,8 +75,10 @@ export default async function InspectionPage({ params }: PageProps<"/inspections
                     scheduled_date: ins.scheduled_date, inspector_id: ins.inspector_id, notes: ins.notes,
                   }} />
               )}
-            </div>
-          )}
+              </>
+            )}
+            <ReportLink href={`/api/reports/inspections/${ins.id}`} />
+          </div>
         </div>
       </div>
 
@@ -95,7 +106,7 @@ export default async function InspectionPage({ params }: PageProps<"/inspections
 
       <Card>
         <CardHeader title="Checklist" description={open ? "Itens a verificar e critérios de aceitação." : "Registro final da inspeção (somente leitura)."} />
-        <Checklist inspectionId={ins.id} orgId={ctx.organization.id} status={ins.status} items={ins.items} evidences={evidences}
+        <Checklist inspectionId={ins.id} orgId={ctx.organization.id} status={ins.status} items={ins.items} evidences={evidences} templates={templates}
           canManage={canManage} hasTemplate={!!CHECKLIST_TEMPLATES[type]?.length} />
       </Card>
       {ncs > 0 && (

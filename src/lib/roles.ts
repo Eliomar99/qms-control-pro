@@ -8,7 +8,7 @@ export type Permission =
   | "documents.read" | "documents.create" | "documents.update" | "documents.approve"
   | "audit.read" | "billing.read" | "billing.manage"
   | "ncs.read" | "ncs.create" | "ncs.update" | "ncs.close"
-  | "inspections.read" | "inspections.manage"
+  | "inspections.read" | "inspections.manage" | "checklists.manage"
   | "quality_audits.read" | "quality_audits.manage";
 
 export const ROLES: OrgRole[] = ["owner", "admin", "quality_manager", "editor", "viewer"];

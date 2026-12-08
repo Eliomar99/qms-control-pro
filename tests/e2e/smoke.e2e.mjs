@@ -3,7 +3,7 @@
  * Pré-requisitos: `npx supabase start` e a aplicação rodando em BASE_URL.
  *   node tests/e2e/smoke.e2e.mjs
  * Variáveis: BASE_URL (padrão http://localhost:3000), MAILPIT_URL (padrão http://127.0.0.1:54324),
- * SCREENSHOTS_DIR (opcional — salva capturas de tela).
+ * SCREENSHOTS_DIR (opcional — salva capturas de tela), REPORTS_DIR (opcional — salva os PDFs gerados).
  */
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
@@ -41,6 +41,19 @@ async function attachEvidence(page, trigger, name, caption) {
   await dialog.getByLabel("Legenda (opcional)").fill(caption);
   await dialog.getByRole("button", { name: "Anexar", exact: true }).click();
   await page.getByRole("button", { name: `Ver evidência: ${caption}` }).waitFor();
+}
+
+/** Baixa o relatório PDF com a sessão da página e confere que é um PDF real. */
+async function fetchReport(page, name) {
+  const href = await page.getByRole("link", { name: "Relatório PDF" }).getAttribute("href");
+  const res = await page.request.get(BASE + href);
+  assert.equal(res.status(), 200, `relatório ${name}: HTTP ${res.status()}`);
+  assert.equal(res.headers()["content-type"], "application/pdf");
+  const body = await res.body();
+  assert.equal(body.subarray(0, 5).toString(), "%PDF-");
+  assert.ok(body.length > 2000, "PDF com conteúdo");
+  if (process.env.REPORTS_DIR) (await import("node:fs")).writeFileSync(`${process.env.REPORTS_DIR}/${name}.pdf`, body);
+  return href;
 }
 
 let step = 0;
@@ -370,7 +383,24 @@ try {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   let inspectionNcUrl;
 
-  await check("inspeção: programa, monta o checklist sugerido e executa", async () => {
+  await check("modelos de checklist: importa os sugeridos e personaliza", async () => {
+    await a.goto(`${BASE}/checklist-templates`);
+    await a.getByText("Nenhum modelo cadastrado").waitFor();
+    await a.getByRole("button", { name: "Importar modelos sugeridos" }).first().click();
+    await a.getByText(/modelo\(s\) criado\(s\) a partir dos checklists sugeridos/).waitFor();
+    await a.getByRole("link", { name: "Concretagem (sugerido)" }).click();
+    await a.waitForURL(/\/checklist-templates\/[0-9a-f-]{36}$/);
+    await a.getByLabel("Descrição do novo item").fill("Limpeza das fôrmas antes do lançamento");
+    await a.getByRole("button", { name: "Adicionar item" }).click();
+    await a.getByText("Limpeza das fôrmas antes do lançamento").waitFor();
+    const items = a.getByRole("list", { name: "Itens do modelo" }).getByRole("listitem");
+    const n = await items.count();
+    await a.getByRole("button", { name: `Mover item ${n} para cima` }).click();
+    await items.nth(n - 2).getByText("Limpeza das fôrmas antes do lançamento").waitFor();
+    await shot(a, "21-modelo-checklist");
+  });
+
+  await check("inspeção: programa, aplica o modelo da empresa e executa", async () => {
     await a.goto(`${BASE}/inspections`);
     await a.getByRole("button", { name: "Programar inspeção" }).click();
     const dialog = a.getByRole("dialog");
@@ -382,8 +412,10 @@ try {
     await dialog.getByRole("button", { name: "Programar", exact: true }).click();
     await a.waitForURL(/\/inspections\/[0-9a-f-]{36}$/);
     await a.getByText(/^INS-\d{4}-\d{4}$/).first().waitFor();
-    await a.getByRole("button", { name: "Usar checklist sugerido" }).click();
+    assert.match(await a.getByLabel("Modelo de checklist").locator("option:checked").innerText(), /^Concretagem \(sugerido\)/);
+    await a.getByRole("button", { name: "Aplicar modelo" }).click();
     await a.getByText(/itens adicionados ao checklist/).waitFor();
+    await a.getByText("Limpeza das fôrmas antes do lançamento").waitFor();
     await a.getByRole("button", { name: "Iniciar inspeção" }).click();
     await a.getByText("Inspeção iniciada. Registre o resultado de cada item.").waitFor();
     const groups = a.getByRole("radiogroup");
@@ -412,6 +444,7 @@ try {
     await link.waitFor();
     inspectionNcUrl = BASE + (await link.getAttribute("href"));
     assert.equal(await a.getByRole("button", { name: "Adicionar item" }).count(), 0, "inspeção concluída fica somente leitura");
+    await fetchReport(a, "relatorio-inspecao");
   });
 
   await check("responsável é notificado e trata a RNC (causa e ação corretiva)", async () => {
@@ -458,6 +491,12 @@ try {
     await viewer.getByRole("link", { name: "Baixar" }).waitFor();
     await shot(a, "20-evidencia");
     await viewer.getByRole("button", { name: "Fechar", exact: true }).last().click();
+    const href = await fetchReport(a, "relatorio-rnc");
+    // Sem sessão, o relatório não é entregue.
+    const { request } = createRequire(import.meta.url)("playwright");
+    const anon = await request.newContext();
+    assert.equal((await anon.get(BASE + href)).status(), 401);
+    await anon.dispose();
   });
 
   await check("RNC registrada manualmente entra na lista de pendentes", async () => {
@@ -504,6 +543,7 @@ try {
     await dialog.getByLabel("Resumo e conclusão da auditoria").fill("SGQ implementado, com uma falha no controle de cópias.");
     await dialog.getByRole("button", { name: "Concluir auditoria" }).click();
     await a.getByText("Auditoria concluída. 1 RNC gerada automaticamente.").waitFor();
+    await fetchReport(a, "relatorio-auditoria");
     await shot(a, "18-auditoria");
   });
 
@@ -518,6 +558,8 @@ try {
     await a.waitForURL(/\/non-conformities\//);
     await a.goto(`${BASE}/audit?entity=evidence_files`);
     await a.getByText("Arquivo: cura-implantada.png — Cura úmida implantada").first().waitFor();
+    await a.goto(`${BASE}/audit?entity=non_conformities`);
+    await a.getByText("RNC relatório PDF gerado").first().waitFor();
     await a.goto(`${BASE}/settings`);
     await a.getByText("Armazenamento (documentos e evidências)").waitFor();
     await a.goto(`${BASE}/audit?entity=non_conformities`);

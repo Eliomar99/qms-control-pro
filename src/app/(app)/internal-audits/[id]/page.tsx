@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
+import { ReportLink } from "@/components/ui/report-link";
 import { DetailItem, DetailList } from "@/components/ui/detail-list";
 import { AuditFormDialog } from "@/features/internal-audits/components/audit-form-dialog";
 import { AuditWorkflow } from "@/features/internal-audits/components/audit-workflow";
@@ -49,8 +50,9 @@ export default async function AuditPage({ params }: PageProps<"/internal-audits/
             </div>
             <p className="mt-1 text-xs text-ink-subtle"><span className="font-mono">{audit.code}</span> · {AUDIT_TYPE_LABELS[audit.audit_type]}{audit.standard && ` · ${audit.standard}`}</p>
           </div>
-          {canManage && (
-            <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
+            {canManage  && (
+              <>
               <AuditWorkflow id={audit.id} status={audit.status} ncFindings={ncFindings} />
               {editable && (
                 <AuditFormDialog projects={projects} members={members} today={todayIso(ctx.organization.timezone)} audit={{
@@ -58,8 +60,10 @@ export default async function AuditPage({ params }: PageProps<"/internal-audits/
                   project_id: audit.project_id, lead_auditor_id: audit.lead_auditor_id, planned_date: audit.planned_date,
                 }} />
               )}
-            </div>
-          )}
+              </>
+            )}
+            <ReportLink href={`/api/reports/internal-audits/${audit.id}`} />
+          </div>
         </div>
       </div>
 

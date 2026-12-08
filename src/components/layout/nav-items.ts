@@ -1,4 +1,4 @@
-import { CalendarCheck, ClipboardCheck, FileText, HardHat, LayoutDashboard, TriangleAlert, Users, ShieldCheck, ScrollText, Settings, type LucideIcon } from "lucide-react";
+import { CalendarCheck, ClipboardCheck, FileText, ListChecks, HardHat, LayoutDashboard, TriangleAlert, Users, ShieldCheck, ScrollText, Settings, type LucideIcon } from "lucide-react";
 import type { Permission } from "@/lib/roles";
 
 export interface NavItem {
@@ -22,6 +22,7 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
     items: [
       { href: "/non-conformities", label: "Não conformidades", icon: TriangleAlert, permission: "ncs.read" },
       { href: "/inspections", label: "Inspeções", icon: ClipboardCheck, permission: "inspections.read" },
+      { href: "/checklist-templates", label: "Modelos de checklist", icon: ListChecks, permission: "inspections.read" },
       { href: "/internal-audits", label: "Auditorias internas", icon: CalendarCheck, permission: "quality_audits.read" },
     ],
   },

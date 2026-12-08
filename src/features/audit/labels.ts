@@ -12,6 +12,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   quality_audits: "Auditoria interna",
   audit_findings: "Constatação de auditoria",
   evidence_files: "Evidência",
+  checklist_templates: "Modelo de checklist",
   session: "Sessão",
 };
 
@@ -21,6 +22,7 @@ const VERB: Record<string, string> = {
   deleted: "excluído(a)",
   obsoleted: "tornado obsoleto",
   downloaded: "baixado(a)",
+  report_generated: "relatório PDF gerado",
   organization_selected: "empresa selecionada",
   signed_in: "login",
   signed_out: "logout",
@@ -46,6 +48,8 @@ export const FIELD_LABELS: Record<string, string> = {
   accepted_at: "Aceito em",
   plan_id: "Plano",
   title: "Título",
+  is_active: "Ativo",
+  inspection_type: "Tipo de inspeção",
   code: "Código",
   description: "Descrição",
   document_type: "Tipo",

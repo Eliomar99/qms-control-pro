@@ -160,10 +160,35 @@ Um upload recusado no passo 2 deixa um objeto órfão no Storage (o usuário nã
 
 **Testes:** `tests/integration/evidences.test.ts` (13 casos), `tests/unit/evidences.test.ts`; E2E: foto anexada a item de inspeção, exibida na RNC gerada, evidência da ação anexada pelo responsável, congelamento após o encerramento, visualizador, trilha e uso de armazenamento.
 
-## 15. Pendências conhecidas e próximos passos
+## 15. Etapa 04 — Relatórios em PDF
 
-- Modelos de checklist configuráveis por empresa (hoje: modelos sugeridos fixos por tipo).
-- Relatórios em PDF de inspeção e auditoria; programação recorrente de inspeções.
+**Onde:** botão "Relatório PDF" nos detalhes da RNC, da inspeção e da auditoria interna. Rota `GET /api/reports/{non-conformities|inspections|internal-audits}/{id}`.
+
+**Como:** o PDF é gerado no servidor com `@react-pdf/renderer` (externalizado automaticamente pelo Next). Os dados e as fotos são lidos com o cliente do usuário, **sob RLS**: quem não pode ler o registro recebe 401/403/404. Cada geração chama `log_report_generated`, que confere permissão e empresa e grava `<entidade>.report_generated` (com o código) na trilha de auditoria. Resposta `Cache-Control: private, no-store`.
+
+**Conteúdo:** cabeçalho com logo e dados da empresa, situação do registro, campos de identificação, tratamento (RNC: causa raiz, ação corretiva, verificação de eficácia e histórico imutável), checklist com resultados coloridos (inspeção), constatações com resumo por tipo (auditoria), registro fotográfico, conclusão, campos de assinatura e rodapé com autor, data e paginação.
+
+**Decisões:** fontes padrão do PDF (Helvetica), sem arquivos de fonte; `pdfText` troca símbolos sem glifo (→, ≥, emojis) por equivalentes. Somente PNG e JPEG são incorporados, depois de conferida a assinatura binária (WebP e PDF aparecem pelo nome); no máximo 60 fotos por relatório. Hifenização automática desligada. Exemplos gerados pelo E2E em `docs/relatorios-exemplo/`.
+
+**Testes:** `tests/integration/reports.test.ts` (registro, isolamento, tipo inválido, visitante), `tests/unit/reports.test.ts` (`pdfText`); E2E baixa os 3 PDFs com a sessão do usuário, confere `%PDF-` e tipo, e confirma 401 sem sessão.
+
+## 16. Etapa 04 — Modelos de checklist por empresa
+
+**Onde:** menu Qualidade → "Modelos de checklist" (`/checklist-templates`), e o seletor "Aplicar modelo" no checklist de inspeções programadas ou em execução. Modelos do mesmo tipo da inspeção aparecem primeiro; modelos inativos ou sem itens não são oferecidos.
+
+**Regras:**
+- Nova permissão `checklists.manage` (proprietário, administrador, gestor da qualidade). Quem lê inspeções lê os modelos; editor aplica, mas não altera modelos.
+- Nome único por empresa, sem diferenciar maiúsculas e espaços; até 100 itens por modelo; ordem ajustável.
+- `apply_checklist_template` (SECURITY INVOKER) **copia** os itens ao fim do checklist, passando pelo RLS e pelas guardas de `inspection_items`. Alterar ou excluir o modelo depois não muda inspeções já montadas.
+- "Importar modelos sugeridos" cria modelos editáveis a partir dos checklists sugeridos por tipo (só os que ainda não existem).
+- Criação, alteração e exclusão de modelos ficam na trilha de auditoria.
+
+**Testes:** `tests/integration/checklist-templates.test.ts` (7 casos); E2E: importa sugeridos, adiciona e reordena item, aplica o modelo na inspeção.
+
+## 17. Pendências conhecidas e próximos passos
+
+- Programação recorrente de inspeções e plano anual de auditorias.
+- Assinatura eletrônica nos relatórios e compressão de fotos no envio.
 - Pré-visualização de PDF no navegador e comparação entre revisões.
 - Limpeza de objetos órfãos no Storage (uploads recusados).
 - E-mail transacional para convites; SMTP de produção.

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
+import { ReportLink } from "@/components/ui/report-link";
 import { DetailItem } from "@/components/ui/detail-list";
 import { NcEditDialog } from "@/features/non-conformities/components/nc-form-dialog";
 import { NcStepper } from "@/features/non-conformities/components/nc-stepper";
@@ -75,6 +76,8 @@ export default async function NcPage({ params }: PageProps<"/non-conformities/[i
             </div>
             <p className="mt-1 text-xs text-ink-subtle"><span className="font-mono">{nc.code}</span> · origem: {NC_ORIGIN_LABELS[nc.origin]}</p>
           </div>
+          <div className="flex flex-wrap gap-2">
+          <ReportLink href={`/api/reports/non-conformities/${nc.id}`} />
           {canUpdate && !finished && (
             <NcEditDialog projects={projects} members={members} nc={{
               id: nc.id, title: nc.title, description: nc.description, severity: nc.severity, project_id: nc.project_id,
@@ -82,6 +85,7 @@ export default async function NcPage({ params }: PageProps<"/non-conformities/[i
               root_cause: nc.root_cause, corrective_action: nc.corrective_action,
             }} />
           )}
+          </div>
         </div>
       </div>
 
