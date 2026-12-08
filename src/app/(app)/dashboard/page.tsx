@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Building2, ClipboardCheck, FileCheck2, FileClock, FileText, Gauge, SearchCheck, TriangleAlert, Users, BarChart3 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -10,12 +11,16 @@ import { StatusBarChart } from "@/features/dashboard/components/status-bar-chart
 import { DOCUMENT_STATUS_LABELS, PROJECT_STATUS_LABELS } from "@/features/dashboard/labels";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/format";
-import { requireOrgContext } from "@/server/auth/session";
+import { can, requireOrgContext } from "@/server/auth/session";
 import { getDashboardMetrics } from "@/server/repositories/dashboard";
 
 export const metadata: Metadata = { title: "Dashboard executivo" };
 
 const NEXT_MODULE = "Disponível com a implantação do módulo";
+
+function ModuleLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return <Link href={href} className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-xs font-medium text-ink hover:bg-brand-50">{children}</Link>;
+}
 
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   const ctx = await requireOrgContext();
@@ -66,7 +71,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
               <StatusBarChart ariaLabel="Quantidade de documentos por status"
                 data={m.documents_by_status.map((s) => ({ label: DOCUMENT_STATUS_LABELS[s.status] ?? s.status, count: s.count }))} />
             ) : (
-              <EmptyState icon={FileText} title="Sem documentos" description="Nenhum documento cadastrado nesta empresa." />
+              <EmptyState icon={FileText} title="Sem documentos" description="Nenhum documento cadastrado nesta empresa."
+                action={can(ctx, "documents.read") ? <ModuleLink href="/documents">Ir para Documentos</ModuleLink> : undefined} />
             )}
           </CardBody>
         </Card>
@@ -80,7 +86,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
               <StatusBarChart ariaLabel="Quantidade de obras por status"
                 data={m.projects_by_status.map((s) => ({ label: PROJECT_STATUS_LABELS[s.status] ?? s.status, count: s.count }))} />
             ) : (
-              <EmptyState icon={Building2} title="Nenhuma obra cadastrada" description="As obras aparecerão aqui após o cadastro no módulo de Obras." />
+              <EmptyState icon={Building2} title="Nenhuma obra cadastrada" description="As obras aparecerão aqui após o cadastro no módulo de Obras."
+                action={can(ctx, "projects.read") ? <ModuleLink href="/projects">Ir para Obras</ModuleLink> : undefined} />
             )}
           </CardBody>
         </Card>

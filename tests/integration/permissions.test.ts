@@ -7,6 +7,7 @@ import {
   adminClient,
   createOrg,
   createTestUser,
+  createRevisionWithFile,
   inviteAndAccept,
   membershipOf,
   RUN_ID,
@@ -290,15 +291,10 @@ describe("Documentos: fluxo de aprovação e histórico preservado", () => {
       .single();
     if (d.error) throw d.error;
     docId = d.data.id;
-    const r = await editor.client
-      .from("document_revisions")
-      .insert({ organization_id: org, document_id: docId, change_summary: "Emissão inicial" })
-      .select("id, revision_number, status")
-      .single();
-    if (r.error) throw r.error;
-    expect(r.data.revision_number).toBe(0);
-    expect(r.data.status).toBe("draft");
-    revId = r.data.id;
+    const r = await createRevisionWithFile(editor, org, docId, "Emissão inicial");
+    expect(r.revision_number).toBe(0);
+    expect(r.status).toBe("draft");
+    revId = r.id;
   });
 
   it("status do documento não pode ser alterado diretamente", async () => {
@@ -324,14 +320,10 @@ describe("Documentos: fluxo de aprovação e histórico preservado", () => {
   });
 
   it("nova revisão aprovada substitui a anterior, que permanece no histórico", async () => {
-    const r1 = await editor.client
-      .from("document_revisions")
-      .insert({ organization_id: org, document_id: docId, change_summary: "Atualização da seção 4" })
-      .select("id, revision_number")
-      .single();
-    expect(r1.data?.revision_number).toBe(1);
-    await editor.client.rpc("submit_revision_for_review", { p_revision_id: r1.data!.id });
-    await qm.client.rpc("review_document_revision", { p_revision_id: r1.data!.id, p_approve: true });
+    const r1 = await createRevisionWithFile(editor, org, docId, "Atualização da seção 4");
+    expect(r1.revision_number).toBe(1);
+    expect((await editor.client.rpc("submit_revision_for_review", { p_revision_id: r1.id })).error).toBeNull();
+    expect((await qm.client.rpc("review_document_revision", { p_revision_id: r1.id, p_approve: true })).error).toBeNull();
     const { data } = await viewer.client
       .from("document_revisions")
       .select("revision_number, status")

@@ -93,9 +93,38 @@ Nesta etapa existem apenas o banco e os testes; as telas vêm na Etapa 02.
 
 A validação aceita o CNPJ numérico e o **alfanumérico** (IN RFB nº 2.229/2024, vigente desde julho de 2026). O cálculo é implementado em TypeScript (formulários) e em SQL (`private.is_valid_cnpj`, constraint da tabela), e os testes cobrem os dois.
 
-## 12. Pendências conhecidas e próximos passos
+## 12. Etapa 02 — Obras e Documentos
 
-- **Etapa 02**: telas de Obras e Documentos (upload de revisões no bucket `documents`, fluxo de aprovação), com as rotas `/projects` e `/documents` já referenciadas pela busca global.
+**Rotas:** `/projects`, `/projects/[id]`, `/documents`, `/documents/[id]` (seção "Operação" do menu, exibida conforme `projects.read`/`documents.read`). A busca global agora navega para obras e documentos.
+
+**Camadas:** `src/server/repositories/{projects,documents}.ts` (acesso sob RLS, sempre filtrado pela empresa ativa), `src/features/{projects,documents}/` (schemas Zod compartilhados, Server Actions, componentes). Migração `20261208000001_document_files_workflow.sql`.
+
+**Envio de arquivo (fluxo em 3 barreiras):**
+1. O navegador envia direto ao Storage, em `<org>/<documento>/<uuid>/<nome-seguro>`. A política de INSERT exige `documents.update`, assinatura ativa e documento existente, não obsoleto, da mesma empresa. Lista fechada de tipos MIME no bucket (PDF, Office, imagens, DWG, DXF, ZIP), limite de 50 MB. Sem UPDATE/DELETE: arquivos nunca são sobrescritos.
+2. A Server Action baixa o objeto (sob RLS), confere a assinatura binária com a extensão (um executável renomeado para `.pdf` é recusado) e calcula o SHA-256 no servidor.
+3. O gatilho `validate_revision_insert` confirma no banco que o objeto existe, foi enviado pelo próprio usuário (`owner_id`), está na pasta do documento e tem MIME coerente com a extensão; tamanho e tipo são lidos do Storage e sobrescrevem o que o cliente informar. Índice único impede reutilizar um arquivo em duas revisões.
+
+Um upload recusado no passo 2 deixa um objeto órfão no Storage (o usuário não tem permissão de exclusão, por desenho). Ele não fica vinculado a nenhuma revisão e pode ser limpo por rotina administrativa futura.
+
+**Fluxo de aprovação:**
+- Somente um ciclo aberto (rascunho ou em análise) por documento; numeração Rev. 00, 01… atribuída pelo banco.
+- Envio para análise exige arquivo; todos os aprovadores ativos (exceto o autor) recebem notificação com link para o documento.
+- Aprovação: `documents.approve`, segregação de funções (autor não aprova), revisão vigente anterior vira "substituída".
+- Reprovação exige parecer; o autor é notificado.
+- Cancelamento (novo status `canceled`): permitido ao autor ou a um aprovador, com motivo. O registro permanece no histórico.
+- Obsolescência: com motivo; o documento passa a ser somente leitura (gatilho `protect_obsolete_document`) e não aceita novos arquivos nem revisões.
+
+**Downloads:** a action chama `log_document_download` (grava `document_revision.downloaded` na auditoria) **antes** de emitir uma URL assinada de 60 segundos, com o nome original do arquivo.
+
+**Obras:** código único por empresa; responsável precisa ser membro ativo; limite de obras do plano aplicado no banco. A exclusão (somente `projects.delete`: proprietário/administrador) é bloqueada se houver documentos vinculados (FK `restrict`), e a interface orienta a concluir ou cancelar a obra.
+
+**Testes:** `tests/integration/documents.test.ts` (25 casos: arquivos, ciclo, cancelamento, notificações, downloads auditados, isolamento no Storage, obsolescência, obras), `tests/unit/documents.test.ts` (tipos de arquivo, nomes seguros, schemas), E2E com o fluxo completo entre dois usuários (passos 19–27).
+
+## 13. Pendências conhecidas e próximos passos
+
+- **Etapa 03**: RNC (não conformidades), inspeções e auditorias, que alimentarão os indicadores hoje exibidos como "—" no dashboard.
+- Pré-visualização de PDF no navegador e comparação entre revisões.
+- Limpeza de objetos órfãos no Storage (uploads recusados).
 - E-mail transacional para convites; SMTP de produção.
 - Gateway de pagamento e webhooks de assinatura.
 - MFA (TOTP) e perfis personalizados.

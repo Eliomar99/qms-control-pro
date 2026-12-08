@@ -32,6 +32,11 @@ export function toAppError(error: PostgrestError | AuthError | Error | null | un
   }
   if (e.code === "42501") return new AppError("Você não tem permissão para esta operação.", "forbidden");
   if (e.code === "23505") return new AppError("Já existe um registro com estes dados.", "conflict");
+  if (e.code === "23503") return new AppError("Este registro possui vínculos e não pode ser excluído.", "conflict");
+  // Gatilhos do banco usam 23514 com mensagem própria em português.
+  if (e.code === "23514" && e.message && !e.message.startsWith("new row") && !e.message.includes("violates")) {
+    return new AppError(e.message, "validation");
+  }
   if (e.code === "23514" || e.code === "22P02") return new AppError("Dados inválidos.", "validation");
   console.error(`[${context}]`, error);
   return new AppError("Não foi possível concluir a operação. Tente novamente.");

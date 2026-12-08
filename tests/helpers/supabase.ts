@@ -86,3 +86,34 @@ export async function membershipOf(orgId: string, userId: string) {
   if (error) throw error;
   return data;
 }
+
+/** Conteúdo mínimo de um PDF válido (assinatura %PDF). */
+export const PDF_BYTES = new TextEncoder().encode("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+
+/** Envia um arquivo à pasta do documento pelo Storage real e retorna o caminho. */
+export async function uploadDocumentFile(
+  user: TestUser,
+  orgId: string,
+  documentId: string,
+  opts: { name?: string; contentType?: string; bytes?: Uint8Array } = {},
+) {
+  const name = opts.name ?? "revisao.pdf";
+  const path = `${orgId}/${documentId}/${randomUUID()}/${name}`;
+  const { error } = await user.client.storage
+    .from("documents")
+    .upload(path, opts.bytes ?? PDF_BYTES, { contentType: opts.contentType ?? "application/pdf", upsert: false });
+  return { path, error };
+}
+
+/** Cria uma revisão com arquivo anexado (fluxo real: upload + insert sob RLS). */
+export async function createRevisionWithFile(user: TestUser, orgId: string, documentId: string, summary: string) {
+  const { path, error: upErr } = await uploadDocumentFile(user, orgId, documentId);
+  if (upErr) throw upErr;
+  const { data, error } = await user.client
+    .from("document_revisions")
+    .insert({ organization_id: orgId, document_id: documentId, change_summary: summary, storage_path: path, file_name: "revisao.pdf" })
+    .select("id, revision_number, status, file_size_bytes, mime_type")
+    .single();
+  if (error) throw error;
+  return data;
+}

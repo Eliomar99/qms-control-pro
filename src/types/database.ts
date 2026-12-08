@@ -340,6 +340,9 @@ isOneToOne: false
             "accept_invitation":
 { Args: { "p_token": string }; Returns: string
                            },
+"cancel_document_revision":
+{ Args: { "p_reason": string,"p_revision_id": string }; Returns: undefined
+                           },
 "create_invitation":
 { Args: { "p_email": string,"p_org": string,"p_role": Database["public"]['Enums']["org_role"] }; Returns: {
               "expires_at": string,"invitation_id": string,"token": string
@@ -370,6 +373,9 @@ isOneToOne: false
 "log_app_event":
 { Args: { "p_action": string,"p_metadata"?: Json,"p_org": string }; Returns: undefined
                            },
+"log_document_download":
+{ Args: { "p_revision_id": string }; Returns: undefined
+                           },
 "remove_member":
 { Args: { "p_membership_id": string }; Returns: undefined
                            },
@@ -393,7 +399,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "document_status": "draft"|"in_review"|"approved"|"rejected"|"obsolete","membership_status": "active"|"suspended","org_role": "owner"|"admin"|"quality_manager"|"editor"|"viewer","organization_segment": "construction"|"industry"|"engineering"|"energy"|"other","project_status": "planning"|"active"|"paused"|"completed"|"canceled","revision_status": "draft"|"in_review"|"approved"|"rejected"|"superseded","subscription_status": "trialing"|"active"|"past_due"|"canceled"|"incomplete"
+            "document_status": "draft"|"in_review"|"approved"|"rejected"|"obsolete","membership_status": "active"|"suspended","org_role": "owner"|"admin"|"quality_manager"|"editor"|"viewer","organization_segment": "construction"|"industry"|"engineering"|"energy"|"other","project_status": "planning"|"active"|"paused"|"completed"|"canceled","revision_status": "draft"|"in_review"|"approved"|"rejected"|"superseded"|"canceled","subscription_status": "trialing"|"active"|"past_due"|"canceled"|"incomplete"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -509,7 +515,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "document_status": ["draft", "in_review", "approved", "rejected", "obsolete"],"membership_status": ["active", "suspended"],"org_role": ["owner", "admin", "quality_manager", "editor", "viewer"],"organization_segment": ["construction", "industry", "engineering", "energy", "other"],"project_status": ["planning", "active", "paused", "completed", "canceled"],"revision_status": ["draft", "in_review", "approved", "rejected", "superseded"],"subscription_status": ["trialing", "active", "past_due", "canceled", "incomplete"]
+            "document_status": ["draft", "in_review", "approved", "rejected", "obsolete"],"membership_status": ["active", "suspended"],"org_role": ["owner", "admin", "quality_manager", "editor", "viewer"],"organization_segment": ["construction", "industry", "engineering", "energy", "other"],"project_status": ["planning", "active", "paused", "completed", "canceled"],"revision_status": ["draft", "in_review", "approved", "rejected", "superseded", "canceled"],"subscription_status": ["trialing", "active", "past_due", "canceled", "incomplete"]
           }
         }
 } as const

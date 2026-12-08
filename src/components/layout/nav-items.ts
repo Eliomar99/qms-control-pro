@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, ShieldCheck, ScrollText, Settings, type LucideIcon } from "lucide-react";
+import { FileText, HardHat, LayoutDashboard, Users, ShieldCheck, ScrollText, Settings, type LucideIcon } from "lucide-react";
 import type { Permission } from "@/lib/roles";
 
 export interface NavItem {
@@ -10,6 +10,13 @@ export interface NavItem {
 
 export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
   { title: "Visão geral", items: [{ href: "/dashboard", label: "Dashboard executivo", icon: LayoutDashboard }] },
+  {
+    title: "Operação",
+    items: [
+      { href: "/projects", label: "Obras", icon: HardHat, permission: "projects.read" },
+      { href: "/documents", label: "Documentos", icon: FileText, permission: "documents.read" },
+    ],
+  },
   {
     title: "Administração",
     items: [

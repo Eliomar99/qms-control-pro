@@ -9,6 +9,18 @@ const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "
 
 export const formatDateTime = (v: string | Date) => dateTime.format(new Date(v));
 export const formatDate = (v: string | Date) => date.format(new Date(v));
+/** Datas sem horário ("2026-12-08") são exibidas sem conversão de fuso. */
+const dateOnly = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeZone: "UTC" });
+export const formatDateOnly = (v: string) => dateOnly.format(new Date(`${v.slice(0, 10)}T00:00:00Z`));
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB"];
+  let v = bytes / 1024;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+  return `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(v)} ${units[i]}`;
+}
 export const formatNumber = (v: number) => number.format(v);
 export const formatCurrencyCents = (cents: number) => currency.format(cents / 100);
 

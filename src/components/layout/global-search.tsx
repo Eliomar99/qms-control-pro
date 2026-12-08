@@ -8,9 +8,6 @@ import { cn } from "@/lib/utils";
 interface Result { kind: "project" | "document" | "member"; id: string; title: string; subtitle: string | null; href: string }
 const ICONS = { project: HardHat, document: FileText, member: User };
 const KIND_LABEL = { project: "Obra", document: "Documento", member: "Usuário" };
-// As telas de detalhe de obras e documentos chegam nos próximos módulos;
-// até lá o resultado é exibido, mas não navega para uma rota inexistente.
-const NAVIGABLE = new Set<Result["kind"]>(["member"]);
 
 export function GlobalSearch() {
   const router = useRouter();
@@ -65,7 +62,6 @@ export function GlobalSearch() {
   };
 
   const go = (r: Result) => {
-    if (!NAVIGABLE.has(r.kind)) return;
     setOpen(false);
     search("");
     router.push(r.href);
@@ -111,7 +107,7 @@ export function GlobalSearch() {
                         <span className="block truncate text-sm text-ink">{r.title}</span>
                         {r.subtitle && <span className="block truncate text-xs text-ink-muted">{r.subtitle}</span>}
                       </span>
-                      <span className="text-[11px] text-ink-subtle">{KIND_LABEL[r.kind]}{!NAVIGABLE.has(r.kind) && " · em breve"}</span>
+                      <span className="text-[11px] text-ink-subtle">{KIND_LABEL[r.kind]}</span>
                     </button>
                   </li>
                 );

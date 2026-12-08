@@ -1,5 +1,5 @@
 /**
- * Teste ponta a ponta (navegador real) dos fluxos da Etapa 01.
+ * Teste ponta a ponta (navegador real) dos fluxos das Etapas 01 e 02.
  * Pré-requisitos: `npx supabase start` e a aplicação rodando em BASE_URL.
  *   node tests/e2e/smoke.e2e.mjs
  * Variáveis: BASE_URL (padrão http://localhost:3000), MAILPIT_URL (padrão http://127.0.0.1:54324),
@@ -85,6 +85,8 @@ const ctxB = await browser.newContext({ viewport, deviceScaleFactor: SHOTS ? 2 :
 const a = await ctxA.newPage();
 const b = await ctxB.newPage();
 let inviteLink;
+let documentUrl;
+const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 
 try {
   await check("rota protegida redireciona visitante para o login", async () => {
@@ -224,6 +226,125 @@ try {
     await a.reload();
     await a.getByAltText("Logo da empresa").waitFor();
     await shot(a, "07-configuracoes");
+  });
+
+  // ----------------------------------------------------------------- Etapa 02
+  await check("owner cadastra uma obra com responsável", async () => {
+    await a.goto(`${BASE}/projects`);
+    await a.getByText("Nenhuma obra cadastrada").waitFor();
+    await a.getByRole("button", { name: "Nova obra" }).click();
+    const dialog = a.getByRole("dialog");
+    await dialog.getByLabel("Código").fill("ob-001");
+    await dialog.getByLabel("Nome da obra").fill(`Residencial Jardins ${RUN}`);
+    await dialog.getByLabel("Cliente").fill("Incorporadora Alfa");
+    await dialog.getByLabel("Situação").selectOption("active");
+    await dialog.getByLabel("Responsável").selectOption({ label: bruno.name });
+    await dialog.getByLabel("Início").fill("2026-12-01");
+    await dialog.getByLabel("Previsão de término").fill("2026-11-01");
+    await dialog.getByRole("button", { name: "Cadastrar obra" }).click();
+    await dialog.getByText("A previsão de término deve ser posterior ao início.").waitFor();
+    await dialog.getByLabel("Previsão de término").fill("2027-12-20");
+    await dialog.getByRole("button", { name: "Cadastrar obra" }).click();
+    await a.waitForURL(/\/projects\/[0-9a-f-]{36}$/);
+    await a.getByRole("heading", { name: `Residencial Jardins ${RUN}` }).waitFor();
+    await a.getByText("OB-001", { exact: true }).waitFor();
+  });
+
+  await check("documento é cadastrado a partir da obra", async () => {
+    await a.getByRole("button", { name: "Novo documento" }).click();
+    const dialog = a.getByRole("dialog");
+    await dialog.getByLabel("Código").fill("pq-001");
+    await dialog.getByLabel("Título").fill("Procedimento de Concretagem");
+    await dialog.getByLabel("Tipo").selectOption("procedure");
+    await dialog.getByRole("button", { name: "Cadastrar documento" }).click();
+    await a.waitForURL(/\/documents\/[0-9a-f-]{36}$/);
+    documentUrl = a.url();
+    await a.getByText("Nenhuma revisão registrada").waitFor();
+  });
+
+  await check("arquivo com conteúdo falso é recusado; PDF real vira Rev. 00", async () => {
+    await a.getByRole("button", { name: "Nova revisão" }).click();
+    const dialog = a.getByRole("dialog");
+    const input = dialog.locator('input[type="file"]');
+    await input.setInputFiles({ name: "malicioso.pdf", mimeType: "application/pdf", buffer: Buffer.from("MZ\x90\x00executavel") });
+    await dialog.getByRole("button", { name: "Registrar revisão" }).click();
+    await dialog.getByText("O conteúdo do arquivo não corresponde à extensão informada.").waitFor();
+    await input.setInputFiles({ name: "Procedimento Concretagem.pdf", mimeType: "application/pdf", buffer: PDF });
+    await dialog.getByRole("button", { name: "Registrar revisão" }).click();
+    await a.getByText("Rev. 00 registrada como rascunho.").waitFor();
+    await a.getByText("Procedimento Concretagem.pdf").waitFor();
+    await a.getByText(/SHA-256 [a-f0-9]{64}/).waitFor();
+  });
+
+  await check("autor envia para análise e não pode aprovar a própria revisão", async () => {
+    await a.getByRole("button", { name: "Enviar para análise" }).click();
+    await a.getByText(/Revisão enviada para análise/).waitFor();
+    await a.getByText("Rev. 00 aguardando aprovação").waitFor();
+    assert.equal(await a.getByRole("button", { name: "Aprovar" }).count(), 0);
+    await shot(a, "10-documento-em-analise");
+  });
+
+  await check("gestor da qualidade é notificado e aprova com parecer", async () => {
+    await b.goto(`${BASE}/dashboard`);
+    await b.getByRole("button", { name: /Notificações \(1 não lidas\)/ }).click();
+    await b.getByText("Revisão aguardando aprovação").waitFor();
+    await b.goto(documentUrl);
+    await b.getByRole("button", { name: "Reprovar" }).click();
+    let dialog = b.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Reprovar revisão" }).click();
+    await dialog.getByText("Informe ao menos 3 caracteres.").waitFor();
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+    await b.getByRole("button", { name: "Aprovar" }).click();
+    dialog = b.getByRole("dialog");
+    await dialog.getByLabel("Parecer (opcional)").fill("Conforme NBR 14931.");
+    await dialog.getByRole("button", { name: "Aprovar revisão" }).click();
+    await b.getByText("Revisão aprovada e vigente.").waitFor();
+    await b.getByText(`Aprovada por ${bruno.name}`, { exact: false }).waitFor();
+    await b.getByText("Vigente", { exact: true }).waitFor();
+  });
+
+  await check("download do arquivo é entregue e auditado", async () => {
+    await a.reload();
+    await a.getByText("vigente:").waitFor();
+    const [download] = await Promise.all([a.waitForEvent("download"), a.getByRole("button", { name: "Baixar arquivo" }).click()]);
+    assert.equal(download.suggestedFilename(), "Procedimento Concretagem.pdf");
+    const chunks = [];
+    for await (const c of await download.createReadStream()) chunks.push(c);
+    assert.ok(Buffer.concat(chunks).equals(PDF), "conteúdo baixado idêntico ao enviado");
+    await shot(a, "11-documento-aprovado");
+    await a.goto(`${BASE}/audit?entity=document_revisions`);
+    await a.getByText("Revisão de documento baixado(a)").first().waitFor();
+    await a.getByText("Arquivo: Procedimento Concretagem.pdf (Rev. 00)").first().waitFor();
+    await a.getByText("Situação: Em análise → Vigente").first().waitFor();
+  });
+
+  await check("busca global navega até o documento", async () => {
+    await a.goto(`${BASE}/dashboard`);
+    await a.getByLabel("Busca global").fill("Concretagem");
+    await a.getByRole("option").filter({ hasText: "PQ-001" }).click();
+    await a.waitForURL(documentUrl);
+  });
+
+  await check("obra com documentos não pode ser excluída", async () => {
+    await a.goto(`${BASE}/projects`);
+    await a.getByRole("link", { name: `Residencial Jardins ${RUN}` }).click();
+    await a.getByRole("button", { name: "Excluir" }).click();
+    await a.getByRole("dialog").getByText("Exclusão bloqueada").waitFor();
+    assert.equal(await a.getByRole("button", { name: "Excluir definitivamente" }).count(), 0);
+    await shot(a, "12-obra");
+    await a.getByRole("dialog").getByRole("button", { name: "Fechar", exact: true }).last().click();
+  });
+
+  await check("listas e dashboard refletem os registros reais", async () => {
+    await a.goto(`${BASE}/documents?status=approved`);
+    await a.getByRole("link", { name: "Procedimento de Concretagem" }).waitFor();
+    await shot(a, "13-documentos");
+    await a.goto(`${BASE}/documents?status=obsolete`);
+    await a.getByText("Nenhum documento encontrado").waitFor();
+    await a.goto(`${BASE}/dashboard`);
+    await a.getByRole("img", { name: "Quantidade de documentos por status" }).or(a.getByLabel("Quantidade de documentos por status")).first().waitFor();
+    assert.equal(await a.getByText("Ainda não há movimentação de documentos").count(), 0);
+    await shot(a, "14-dashboard-com-dados");
   });
 
   await check("recuperação de senha por e-mail (Mailpit) e nova senha", async () => {

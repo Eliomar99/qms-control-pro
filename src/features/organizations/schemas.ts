@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isValidCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
 
-const optionalText = (max: number) =>
+export const optionalText = (max: number) =>
   z
     .string()
     .trim()
@@ -20,7 +20,7 @@ const taxId = z
   .transform((v) => (v ? normalizeCnpj(v) : null))
   .refine((v) => v === null || isValidCnpj(v), "CNPJ inválido.");
 
-const state = z
+export const state = z
   .string()
   .nullish()
   .transform((v) => (v ? v.toUpperCase() : null))

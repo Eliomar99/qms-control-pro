@@ -10,6 +10,8 @@ import { describeAction, FIELD_LABELS } from "@/features/audit/labels";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/format";
 import { ROLE_LABELS, SEGMENT_LABELS } from "@/lib/roles";
+import { DOCUMENT_STATUS_LABELS, DOCUMENT_TYPE_LABELS, REVISION_STATUS_LABELS } from "@/features/documents/labels";
+import { PROJECT_STATUS_LABELS } from "@/features/projects/labels";
 import { requirePagePermission } from "@/server/auth/session";
 import { AUDIT_PAGE_SIZE, listAuditLogs } from "@/server/repositories/audit";
 import { listOrgMembers } from "@/server/repositories/memberships";
@@ -27,21 +29,44 @@ const filtersSchema = z.object({
 const VALUE_LABELS: Record<string, Record<string, string>> = {
   role: ROLE_LABELS,
   segment: SEGMENT_LABELS,
+  document_type: DOCUMENT_TYPE_LABELS,
   status: { active: "Ativo", suspended: "Suspenso", trialing: "Em teste", past_due: "Pagamento pendente", canceled: "Cancelada", incomplete: "Incompleta" },
 };
 
-function displayValue(key: string, value: unknown): string {
+// O mesmo campo "status" tem significados diferentes conforme a entidade.
+const STATUS_BY_ENTITY: Record<string, Record<string, string>> = {
+  projects: PROJECT_STATUS_LABELS,
+  documents: DOCUMENT_STATUS_LABELS,
+  document_revisions: REVISION_STATUS_LABELS,
+};
+
+const ID_FIELDS = new Set(["project_id", "current_revision_id", "manager_id", "reviewed_by"]);
+const TIMESTAMP_FIELDS = new Set(["submitted_at", "reviewed_at", "revoked_at", "accepted_at"]);
+
+function displayValue(key: string, value: unknown, entity: string): string {
   if (value === null || value === undefined || value === "") return "—";
   const v = String(value);
-  return VALUE_LABELS[key]?.[v] ?? v;
+  if (ID_FIELDS.has(key)) return "alterado";
+  if (TIMESTAMP_FIELDS.has(key)) return formatDateTime(v);
+  if (key === "status" && STATUS_BY_ENTITY[entity]) return STATUS_BY_ENTITY[entity][v] ?? v;
+  return VALUE_LABELS[key]?.[v] ?? (v.length > 60 ? `${v.slice(0, 57)}…` : v);
 }
 
-function summarize(old: Record<string, unknown> | null, next: Record<string, unknown> | null): string | null {
+function summarize(old: Record<string, unknown> | null, next: Record<string, unknown> | null, entity: string): string | null {
   if (!old || !next) return null;
   return Object.keys(next)
     .slice(0, 4)
-    .map((k) => `${FIELD_LABELS[k] ?? k}: ${displayValue(k, old[k])} → ${displayValue(k, next[k])}`)
+    .map((k) => `${FIELD_LABELS[k] ?? k}: ${displayValue(k, old[k], entity)} → ${displayValue(k, next[k], entity)}`)
     .join(" · ");
+}
+
+function details(e: { old_data: Record<string, unknown> | null; new_data: Record<string, unknown> | null; metadata: Record<string, unknown> | null; entity_type: string }) {
+  const diff = summarize(e.old_data, e.new_data, e.entity_type);
+  if (diff) return diff;
+  const m = e.metadata ?? {};
+  if (typeof m.reason === "string") return `Motivo: ${m.reason}`;
+  if (typeof m.file_name === "string") return `Arquivo: ${m.file_name}${typeof m.revision_number === "number" ? ` (Rev. ${String(m.revision_number).padStart(2, "0")})` : ""}`;
+  return "—";
 }
 
 export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
@@ -88,7 +113,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
                     <td className="px-4 py-3"><p className="font-medium">{describeAction(e.action, e.entity_type)}</p><code className="text-[11px] text-ink-subtle">{e.action}</code></td>
                     <td className="px-4 py-3">{(e.actor_id && names.get(e.actor_id)) || e.actor_email || <span className="text-ink-subtle">Sistema</span>}</td>
                     <td className="max-w-sm px-4 py-3 text-xs text-ink-muted">
-                      {summarize(e.old_data, e.new_data) ?? (typeof e.metadata?.reason === "string" ? `Motivo: ${e.metadata.reason}` : "—")}
+                      {details(e)}
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-subtle">{e.ip_address ?? "—"}</td>
                   </tr>
