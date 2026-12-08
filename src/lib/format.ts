@@ -40,3 +40,8 @@ export function relativeTime(v: string | Date): string {
   if (diff < 86400 * 30) return rtf.format(-Math.round(diff / 86400), "day");
   return formatDate(v);
 }
+
+/** Data de hoje (AAAA-MM-DD) no fuso da empresa. */
+export function todayIso(timeZone = "America/Sao_Paulo"): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}

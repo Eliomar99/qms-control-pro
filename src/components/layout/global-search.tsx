@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, HardHat, Loader2, Search, User } from "lucide-react";
+import { CalendarCheck, ClipboardCheck, FileText, HardHat, Loader2, Search, TriangleAlert, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-interface Result { kind: "project" | "document" | "member"; id: string; title: string; subtitle: string | null; href: string }
-const ICONS = { project: HardHat, document: FileText, member: User };
-const KIND_LABEL = { project: "Obra", document: "Documento", member: "Usuário" };
+type Kind = "project" | "document" | "non_conformity" | "inspection" | "quality_audit" | "member";
+interface Result { kind: Kind; id: string; title: string; subtitle: string | null; href: string }
+const ICONS = { project: HardHat, document: FileText, non_conformity: TriangleAlert, inspection: ClipboardCheck, quality_audit: CalendarCheck, member: User };
+const KIND_LABEL = { project: "Obra", document: "Documento", non_conformity: "RNC", inspection: "Inspeção", quality_audit: "Auditoria", member: "Usuário" };
 
 export function GlobalSearch() {
   const router = useRouter();
@@ -82,7 +83,7 @@ export function GlobalSearch() {
           if (e.key === "Enter" && results[active]) go(results[active]);
           if (e.key === "Escape") inputRef.current?.blur();
         }}
-        placeholder="Buscar obras, documentos, usuários…"
+        placeholder="Buscar obras, documentos, RNCs…"
         aria-label="Busca global"
         role="combobox"
         aria-expanded={open && q.trim().length >= 2}

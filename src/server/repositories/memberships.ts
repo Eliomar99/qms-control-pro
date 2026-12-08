@@ -9,13 +9,13 @@ export interface MyMembership {
   id: string;
   role: Enums["org_role"];
   status: Enums["membership_status"];
-  organization: { id: string; name: string; slug: string; segment: Enums["organization_segment"]; logo_path: string | null };
+  organization: { id: string; name: string; slug: string; segment: Enums["organization_segment"]; logo_path: string | null; timezone: string };
 }
 
 export async function listMyMemberships(supabase: ServerSupabase, userId: string): Promise<MyMembership[]> {
   const { data, error } = await supabase
     .from("memberships")
-    .select("id, role, status, organization:organizations!inner(id, name, slug, segment, logo_path)")
+    .select("id, role, status, organization:organizations!inner(id, name, slug, segment, logo_path, timezone)")
     .eq("user_id", userId)
     .order("created_at");
   if (error) throw toAppError(error, "memberships.listMine");

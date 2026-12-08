@@ -5,7 +5,39 @@ export type Database = {
   
   "public": {
           Tables: {
-            "audit_logs": {
+            "audit_findings": {
+                  Row: {
+                    "audit_id": string,"clause": string | null,"created_at": string,"created_by": string | null,"description": string,"evidence": string | null,"finding_type": Database["public"]['Enums']["audit_finding_type"],"id": string,"non_conformity_id": string | null,"organization_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "audit_id": string,"clause"?: string | null,"created_at"?: string,"created_by"?: string | null,"description": string,"evidence"?: string | null,"finding_type": Database["public"]['Enums']["audit_finding_type"],"id"?: string,"non_conformity_id"?: string | null,"organization_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "audit_id"?: string,"clause"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string,"evidence"?: string | null,"finding_type"?: Database["public"]['Enums']["audit_finding_type"],"id"?: string,"non_conformity_id"?: string | null,"organization_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "audit_findings_audit_id_organization_id_fkey"
+      columns: ["audit_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "quality_audits"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "audit_findings_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "audit_findings_non_conformity_id_organization_id_fkey"
+      columns: ["non_conformity_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "non_conformities"
+      referencedColumns: ["id","organization_id"]
+    }
+                  ]
+                },"audit_logs": {
                   Row: {
                     "action": string,"actor_email": string | null,"actor_id": string | null,"created_at": string,"entity_id": string | null,"entity_type": string,"id": number,"ip_address": string | null,"metadata": NonNullable<Json>,"new_data": Json | null,"old_data": Json | null,"organization_id": string | null,"user_agent": string | null
                   }
@@ -95,6 +127,70 @@ isOneToOne: false
       referencedColumns: ["id","organization_id"]
     }
                   ]
+                },"inspection_items": {
+                  Row: {
+                    "created_at": string,"criterion": string | null,"description": string,"id": string,"inspection_id": string,"non_conformity_id": string | null,"notes": string | null,"organization_id": string,"position": number,"result": Database["public"]['Enums']["inspection_item_result"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"criterion"?: string | null,"description": string,"id"?: string,"inspection_id": string,"non_conformity_id"?: string | null,"notes"?: string | null,"organization_id": string,"position"?: number,"result"?: Database["public"]['Enums']["inspection_item_result"],"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"criterion"?: string | null,"description"?: string,"id"?: string,"inspection_id"?: string,"non_conformity_id"?: string | null,"notes"?: string | null,"organization_id"?: string,"position"?: number,"result"?: Database["public"]['Enums']["inspection_item_result"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "inspection_items_inspection_id_organization_id_fkey"
+      columns: ["inspection_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "inspections"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "inspection_items_non_conformity_id_organization_id_fkey"
+      columns: ["non_conformity_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "non_conformities"
+      referencedColumns: ["id","organization_id"]
+    }
+                  ]
+                },"inspections": {
+                  Row: {
+                    "code": string,"completed_at": string | null,"conclusion": string | null,"created_at": string,"created_by": string | null,"id": string,"inspection_type": string,"inspector_id": string | null,"notes": string | null,"organization_id": string,"project_id": string,"result": Database["public"]['Enums']["inspection_result"] | null,"scheduled_date": string,"started_at": string | null,"status": Database["public"]['Enums']["inspection_status"],"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code"?: string,"completed_at"?: string | null,"conclusion"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"inspection_type"?: string,"inspector_id"?: string | null,"notes"?: string | null,"organization_id": string,"project_id": string,"result"?: Database["public"]['Enums']["inspection_result"] | null,"scheduled_date": string,"started_at"?: string | null,"status"?: Database["public"]['Enums']["inspection_status"],"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "code"?: string,"completed_at"?: string | null,"conclusion"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"inspection_type"?: string,"inspector_id"?: string | null,"notes"?: string | null,"organization_id"?: string,"project_id"?: string,"result"?: Database["public"]['Enums']["inspection_result"] | null,"scheduled_date"?: string,"started_at"?: string | null,"status"?: Database["public"]['Enums']["inspection_status"],"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "inspections_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inspections_inspector_id_fkey"
+      columns: ["inspector_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inspections_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inspections_project_id_organization_id_fkey"
+      columns: ["project_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id","organization_id"]
+    }
+                  ]
                 },"invitations": {
                   Row: {
                     "accepted_at": string | null,"accepted_by": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string | null,"organization_id": string,"revoked_at": string | null,"role": Database["public"]['Enums']["org_role"],"token_hash": string
@@ -157,6 +253,94 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"non_conformities": {
+                  Row: {
+                    "audit_id": string | null,"closed_at": string | null,"closed_by": string | null,"code": string,"corrective_action": string | null,"created_at": string,"created_by": string | null,"description": string,"detected_at": string,"document_id": string | null,"due_date": string | null,"id": string,"immediate_action": string | null,"inspection_id": string | null,"organization_id": string,"origin": Database["public"]['Enums']["nc_origin"],"project_id": string | null,"responsible_id": string | null,"root_cause": string | null,"severity": Database["public"]['Enums']["nc_severity"],"status": Database["public"]['Enums']["nc_status"],"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "audit_id"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"code"?: string,"corrective_action"?: string | null,"created_at"?: string,"created_by"?: string | null,"description": string,"detected_at"?: string,"document_id"?: string | null,"due_date"?: string | null,"id"?: string,"immediate_action"?: string | null,"inspection_id"?: string | null,"organization_id": string,"origin"?: Database["public"]['Enums']["nc_origin"],"project_id"?: string | null,"responsible_id"?: string | null,"root_cause"?: string | null,"severity"?: Database["public"]['Enums']["nc_severity"],"status"?: Database["public"]['Enums']["nc_status"],"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "audit_id"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"code"?: string,"corrective_action"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string,"detected_at"?: string,"document_id"?: string | null,"due_date"?: string | null,"id"?: string,"immediate_action"?: string | null,"inspection_id"?: string | null,"organization_id"?: string,"origin"?: Database["public"]['Enums']["nc_origin"],"project_id"?: string | null,"responsible_id"?: string | null,"root_cause"?: string | null,"severity"?: Database["public"]['Enums']["nc_severity"],"status"?: Database["public"]['Enums']["nc_status"],"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "non_conformities_audit_id_organization_id_fkey"
+      columns: ["audit_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "quality_audits"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "non_conformities_closed_by_fkey"
+      columns: ["closed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "non_conformities_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "non_conformities_document_id_organization_id_fkey"
+      columns: ["document_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "documents"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "non_conformities_inspection_id_organization_id_fkey"
+      columns: ["inspection_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "inspections"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "non_conformities_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "non_conformities_project_id_organization_id_fkey"
+      columns: ["project_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "non_conformities_responsible_id_fkey"
+      columns: ["responsible_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"non_conformity_events": {
+                  Row: {
+                    "actor_id": string | null,"created_at": string,"from_status": Database["public"]['Enums']["nc_status"] | null,"id": number,"non_conformity_id": string,"notes": string | null,"organization_id": string,"to_status": Database["public"]['Enums']["nc_status"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"created_at"?: string,"from_status"?: Database["public"]['Enums']["nc_status"] | null,"id"?: never,"non_conformity_id": string,"notes"?: string | null,"organization_id": string,"to_status": Database["public"]['Enums']["nc_status"]
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"created_at"?: string,"from_status"?: Database["public"]['Enums']["nc_status"] | null,"id"?: never,"non_conformity_id"?: string,"notes"?: string | null,"organization_id"?: string,"to_status"?: Database["public"]['Enums']["nc_status"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "non_conformity_events_actor_id_fkey"
+      columns: ["actor_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "non_conformity_events_non_conformity_id_organization_id_fkey"
+      columns: ["non_conformity_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "non_conformities"
+      referencedColumns: ["id","organization_id"]
     }
                   ]
                 },"notifications": {
@@ -285,6 +469,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"quality_audits": {
+                  Row: {
+                    "audit_type": Database["public"]['Enums']["quality_audit_type"],"code": string,"completed_at": string | null,"created_at": string,"created_by": string | null,"id": string,"lead_auditor_id": string | null,"organization_id": string,"planned_date": string,"project_id": string | null,"scope": string,"standard": string | null,"started_at": string | null,"status": Database["public"]['Enums']["quality_audit_status"],"summary": string | null,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "audit_type"?: Database["public"]['Enums']["quality_audit_type"],"code"?: string,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"lead_auditor_id"?: string | null,"organization_id": string,"planned_date": string,"project_id"?: string | null,"scope": string,"standard"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["quality_audit_status"],"summary"?: string | null,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "audit_type"?: Database["public"]['Enums']["quality_audit_type"],"code"?: string,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"lead_auditor_id"?: string | null,"organization_id"?: string,"planned_date"?: string,"project_id"?: string | null,"scope"?: string,"standard"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["quality_audit_status"],"summary"?: string | null,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "quality_audits_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "quality_audits_lead_auditor_id_fkey"
+      columns: ["lead_auditor_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "quality_audits_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "quality_audits_project_id_organization_id_fkey"
+      columns: ["project_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id","organization_id"]
+    }
+                  ]
                 },"role_permissions": {
                   Row: {
                     "permission": string,"role": Database["public"]['Enums']["org_role"]
@@ -343,6 +565,18 @@ isOneToOne: false
 "cancel_document_revision":
 { Args: { "p_reason": string,"p_revision_id": string }; Returns: undefined
                            },
+"cancel_inspection":
+{ Args: { "p_id": string,"p_reason": string }; Returns: undefined
+                           },
+"cancel_quality_audit":
+{ Args: { "p_id": string,"p_reason": string }; Returns: undefined
+                           },
+"complete_inspection":
+{ Args: { "p_conclusion"?: string,"p_id": string }; Returns: Json
+                           },
+"complete_quality_audit":
+{ Args: { "p_id": string,"p_summary": string }; Returns: Json
+                           },
 "create_invitation":
 { Args: { "p_email": string,"p_org": string,"p_role": Database["public"]['Enums']["org_role"] }; Returns: {
               "expires_at": string,"invitation_id": string,"token": string
@@ -391,15 +625,24 @@ isOneToOne: false
 "set_member_status":
 { Args: { "p_membership_id": string,"p_status": Database["public"]['Enums']["membership_status"] }; Returns: undefined
                            },
+"start_inspection":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"start_quality_audit":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "submit_revision_for_review":
 { Args: { "p_revision_id": string }; Returns: undefined
+                           },
+"transition_non_conformity":
+{ Args: { "p_id": string,"p_notes"?: string,"p_to": Database["public"]['Enums']["nc_status"] }; Returns: undefined
                            },
 "update_member_role":
 { Args: { "p_membership_id": string,"p_role": Database["public"]['Enums']["org_role"] }; Returns: undefined
                            }
           }
           Enums: {
-            "document_status": "draft"|"in_review"|"approved"|"rejected"|"obsolete","membership_status": "active"|"suspended","org_role": "owner"|"admin"|"quality_manager"|"editor"|"viewer","organization_segment": "construction"|"industry"|"engineering"|"energy"|"other","project_status": "planning"|"active"|"paused"|"completed"|"canceled","revision_status": "draft"|"in_review"|"approved"|"rejected"|"superseded"|"canceled","subscription_status": "trialing"|"active"|"past_due"|"canceled"|"incomplete"
+            "audit_finding_type": "major_nc"|"minor_nc"|"observation"|"opportunity","document_status": "draft"|"in_review"|"approved"|"rejected"|"obsolete","inspection_item_result": "pending"|"conforming"|"nonconforming"|"not_applicable","inspection_result": "approved"|"rejected","inspection_status": "scheduled"|"in_progress"|"completed"|"canceled","membership_status": "active"|"suspended","nc_origin": "inspection"|"audit"|"internal"|"customer_complaint"|"supplier"|"other","nc_severity": "minor"|"major"|"critical","nc_status": "open"|"analysis"|"action_plan"|"verification"|"closed"|"canceled","org_role": "owner"|"admin"|"quality_manager"|"editor"|"viewer","organization_segment": "construction"|"industry"|"engineering"|"energy"|"other","project_status": "planning"|"active"|"paused"|"completed"|"canceled","quality_audit_status": "planned"|"in_progress"|"completed"|"canceled","quality_audit_type": "internal"|"supplier"|"certification"|"client","revision_status": "draft"|"in_review"|"approved"|"rejected"|"superseded"|"canceled","subscription_status": "trialing"|"active"|"past_due"|"canceled"|"incomplete"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -515,7 +758,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "document_status": ["draft", "in_review", "approved", "rejected", "obsolete"],"membership_status": ["active", "suspended"],"org_role": ["owner", "admin", "quality_manager", "editor", "viewer"],"organization_segment": ["construction", "industry", "engineering", "energy", "other"],"project_status": ["planning", "active", "paused", "completed", "canceled"],"revision_status": ["draft", "in_review", "approved", "rejected", "superseded", "canceled"],"subscription_status": ["trialing", "active", "past_due", "canceled", "incomplete"]
+            "audit_finding_type": ["major_nc", "minor_nc", "observation", "opportunity"],"document_status": ["draft", "in_review", "approved", "rejected", "obsolete"],"inspection_item_result": ["pending", "conforming", "nonconforming", "not_applicable"],"inspection_result": ["approved", "rejected"],"inspection_status": ["scheduled", "in_progress", "completed", "canceled"],"membership_status": ["active", "suspended"],"nc_origin": ["inspection", "audit", "internal", "customer_complaint", "supplier", "other"],"nc_severity": ["minor", "major", "critical"],"nc_status": ["open", "analysis", "action_plan", "verification", "closed", "canceled"],"org_role": ["owner", "admin", "quality_manager", "editor", "viewer"],"organization_segment": ["construction", "industry", "engineering", "energy", "other"],"project_status": ["planning", "active", "paused", "completed", "canceled"],"quality_audit_status": ["planned", "in_progress", "completed", "canceled"],"quality_audit_type": ["internal", "supplier", "certification", "client"],"revision_status": ["draft", "in_review", "approved", "rejected", "superseded", "canceled"],"subscription_status": ["trialing", "active", "past_due", "canceled", "incomplete"]
           }
         }
 } as const

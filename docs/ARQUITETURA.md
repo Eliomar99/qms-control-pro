@@ -78,8 +78,8 @@ Nesta etapa existem apenas o banco e os testes; as telas vêm na Etapa 02.
 ## 9. Dashboard
 
 - `get_dashboard_metrics` é `SECURITY INVOKER`: respeita o RLS do usuário e agrega no banco, numa única ida ao servidor.
-- **Sem números simulados.** RNCs, inspeções e auditorias exibem "—" com a indicação do módulo correspondente. Os gráficos mostram estados vazios até haver registros.
-- **Indicador geral de qualidade (Etapa 01)**: percentual de documentos vigentes (não obsoletos) com revisão aprovada. Vai ser recomposto com RNCs, inspeções e auditorias quando esses módulos existirem.
+- **Sem números simulados.** Todos os KPIs vêm de registros reais; os gráficos mostram estados vazios até haver movimentação.
+- **Indicador geral de qualidade (Etapa 03)**: média simples dos componentes que têm dados — (a) % de documentos vigentes com revisão aprovada, (b) % de inspeções concluídas aprovadas, (c) % de RNCs encerradas sobre as não canceladas. Componente sem registros fica fora da média (não conta como 0 nem 100); sem nenhum componente, o indicador mostra "—". O cartão exibe a composição usada.
 - Meses agrupados no fuso horário da empresa (configurável).
 - Paleta dos gráficos validada para contraste ≥ 3:1 e separação para daltonismo (ΔE ≥ 8). Cada gráfico tem visão em tabela.
 
@@ -120,9 +120,32 @@ Um upload recusado no passo 2 deixa um objeto órfão no Storage (o usuário nã
 
 **Testes:** `tests/integration/documents.test.ts` (25 casos: arquivos, ciclo, cancelamento, notificações, downloads auditados, isolamento no Storage, obsolescência, obras), `tests/unit/documents.test.ts` (tipos de arquivo, nomes seguros, schemas), E2E com o fluxo completo entre dois usuários (passos 19–27).
 
-## 13. Pendências conhecidas e próximos passos
+## 13. Etapa 03 — Não conformidades, inspeções e auditorias internas
 
-- **Etapa 03**: RNC (não conformidades), inspeções e auditorias, que alimentarão os indicadores hoje exibidos como "—" no dashboard.
+**Rotas:** `/non-conformities`, `/inspections`, `/internal-audits` e seus detalhes `/[id]` (seção "Qualidade" do menu). O item "Auditoria" do menu administrativo passou a se chamar "Trilha de auditoria", para não confundir com auditorias internas da qualidade. Busca global, trilha de auditoria (rótulos e status por entidade) e dashboard integrados.
+
+**Banco** (migração `20261208000002_quality_modules.sql`):
+- Novas permissões: `ncs.read/create/update/close`, `inspections.read/manage`, `quality_audits.read/manage`. Editor registra e trata RNCs e executa inspeções, mas não encerra RNC nem gerencia auditorias; leitor só consulta.
+- Códigos sequenciais por empresa e por ano (`RNC-2026-0001`, `INS-…`, `AUD-…`) atribuídos por gatilho com contador em `private.org_sequences` (sem corrida, sem lacunas por concorrência). O cliente não informa código, status, autor nem datas de fechamento: colunas sem GRANT de escrita.
+- Chaves estrangeiras compostas `(id, organization_id)` em todos os vínculos (obra, documento, inspeção, auditoria, responsável), o que impede apontar para registros de outra empresa.
+- Mudança de etapa **só por funções** (`transition_non_conformity`, `start/complete/cancel_inspection`, `start/complete/cancel_quality_audit`); gatilhos de guarda recusam alterações diretas de status e tornam registros encerrados/concluídos somente leitura.
+- `non_conformity_events`: linha do tempo imutável (gatilho bloqueia UPDATE/DELETE) com cada transição, autor e justificativa.
+
+**Fluxo da RNC:** Aberta → Em análise → Plano de ação (exige causa raiz) → Verificação de eficácia (exige ação corretiva) → Encerrada. A verificação exige `ncs.close`, evidência escrita e **segregação de funções**: o responsável pelo tratamento não verifica a própria ação. "Ação ineficaz" devolve ao plano de ação com justificativa. Cancelamento exige `ncs.close` e motivo; o registro permanece. O responsável é notificado ao ser designado e quando a ação é considerada ineficaz.
+
+**Inspeções:** programada → em execução → concluída/cancelada. O checklist (itens próprios ou modelo sugerido por tipo) só recebe resultados durante a execução; item não conforme exige descrição. A conclusão exige todos os itens avaliados, calcula o resultado (aprovada/reprovada) e **gera uma RNC por item não conforme**, vinculada à inspeção e ao item e atribuída ao responsável pela obra (se for membro ativo). O vínculo item→RNC não pode ser forjado pelo cliente.
+
+**Auditorias internas:** planejada → em andamento → concluída/cancelada. Constatações (NC maior, NC menor, observação, oportunidade de melhoria) só durante a execução. A conclusão exige resumo e gera RNCs para as constatações de NC maior (gravidade maior) e menor (gravidade menor).
+
+**Camadas:** repositórios `src/server/repositories/{non-conformities,inspections,internal-audits}.ts`; features com schemas, actions e componentes; componentes reaproveitáveis extraídos para `src/components/ui/` (`ReasonDialog`, `ListFilters`, `DetailList`) e `TrendChart` no dashboard.
+
+**Testes:** `tests/integration/quality.test.ts` (27 casos: permissões por perfil, isolamento entre empresas, códigos, fluxo e segregação da RNC, linha do tempo imutável, guardas de status, geração de RNC por inspeção e auditoria, notificações, busca e métricas), `tests/unit/quality.test.ts` (schemas), E2E passos 28–34 (inspeção reprovada → RNC → tratamento pelo responsável → encerramento por outro gestor; RNC manual; auditoria com constatação; dashboard, busca e trilha).
+
+## 14. Pendências conhecidas e próximos passos
+
+- Anexos/evidências (fotos) em RNCs, itens de inspeção e constatações.
+- Modelos de checklist configuráveis por empresa (hoje: modelos sugeridos fixos por tipo).
+- Relatórios em PDF de inspeção e auditoria; programação recorrente de inspeções.
 - Pré-visualização de PDF no navegador e comparação entre revisões.
 - Limpeza de objetos órfãos no Storage (uploads recusados).
 - E-mail transacional para convites; SMTP de produção.

@@ -6,7 +6,10 @@ export type Permission =
   | "members.read" | "members.invite" | "members.manage"
   | "projects.read" | "projects.create" | "projects.update" | "projects.delete"
   | "documents.read" | "documents.create" | "documents.update" | "documents.approve"
-  | "audit.read" | "billing.read" | "billing.manage";
+  | "audit.read" | "billing.read" | "billing.manage"
+  | "ncs.read" | "ncs.create" | "ncs.update" | "ncs.close"
+  | "inspections.read" | "inspections.manage"
+  | "quality_audits.read" | "quality_audits.manage";
 
 export const ROLES: OrgRole[] = ["owner", "admin", "quality_manager", "editor", "viewer"];
 
@@ -21,8 +24,8 @@ export const ROLE_LABELS: Record<OrgRole, string> = {
 export const ROLE_DESCRIPTIONS: Record<OrgRole, string> = {
   owner: "Controle total da empresa, incluindo assinatura.",
   admin: "Administra usuários, configurações e todos os módulos.",
-  quality_manager: "Gerencia obras e aprova documentos.",
-  editor: "Cadastra e revisa documentos.",
+  quality_manager: "Gerencia obras, aprova documentos, encerra RNCs e conduz auditorias.",
+  editor: "Cadastra documentos, registra e trata RNCs e executa inspeções.",
   viewer: "Somente leitura.",
 };
 

@@ -16,7 +16,10 @@ const MODULE_LABELS: Record<string, string> = {
   members: "Usuários",
   projects: "Obras",
   documents: "Documentos",
-  audit: "Auditoria",
+  ncs: "Não conformidades (RNC)",
+  inspections: "Inspeções",
+  quality_audits: "Auditorias internas",
+  audit: "Trilha de auditoria",
   billing: "Assinatura",
 };
 

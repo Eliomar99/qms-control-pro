@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import type { RevisionStatus } from "../labels";
 import { cancelRevisionAction, downloadRevisionAction, reviewRevisionAction, submitRevisionAction } from "../actions";
-import { ReasonDialog } from "./reason-dialog";
+import { ReasonDialog } from "@/components/ui/reason-dialog";
 
 export interface RevisionActionsProps {
   revisionId: string;

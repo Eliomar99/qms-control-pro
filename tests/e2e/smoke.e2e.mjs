@@ -1,5 +1,5 @@
 /**
- * Teste ponta a ponta (navegador real) dos fluxos das Etapas 01 e 02.
+ * Teste ponta a ponta (navegador real) dos fluxos das Etapas 01, 02 e 03.
  * Pré-requisitos: `npx supabase start` e a aplicação rodando em BASE_URL.
  *   node tests/e2e/smoke.e2e.mjs
  * Variáveis: BASE_URL (padrão http://localhost:3000), MAILPIT_URL (padrão http://127.0.0.1:54324),
@@ -37,6 +37,12 @@ async function check(name, fn) {
   process.stdout.write(`${String(step).padStart(2, "0")}. ${name} … `);
   await fn();
   console.log("ok");
+}
+
+/** Seleciona a opção cujo texto contém `text` (rótulos podem ter prefixo de código). */
+async function selectByText(select, text) {
+  const value = await select.locator("option", { hasText: text }).first().getAttribute("value");
+  await select.selectOption(value);
 }
 
 async function shot(page, name) {
@@ -133,7 +139,8 @@ try {
   await check("dashboard exibe estados vazios, sem números fictícios", async () => {
     await a.getByText("Ainda não há movimentação de documentos").waitFor();
     await a.getByText("Nenhuma obra cadastrada").first().waitFor();
-    assert.equal(await a.getByText("Disponível com a implantação do módulo de RNC").count(), 1);
+    await a.getByText("Nenhuma RNC registrada no período").waitFor();
+    assert.equal(await a.getByText(/Disponível com a implantação/).count(), 0);
     await shot(a, "02-dashboard-vazio");
   });
 
@@ -171,7 +178,7 @@ try {
     await b.goto(`${BASE}/audit`);
     await b.waitForURL(/\/dashboard\?denied=1/);
     await b.getByText("Acesso negado").waitFor();
-    assert.equal(await b.getByRole("link", { name: "Auditoria" }).count(), 0);
+    assert.equal(await b.getByRole("link", { name: "Trilha de auditoria" }).count(), 0);
   });
 
   await check("editor vê usuários, mas não pode convidar nem gerenciar", async () => {
@@ -345,6 +352,149 @@ try {
     await a.getByRole("img", { name: "Quantidade de documentos por status" }).or(a.getByLabel("Quantidade de documentos por status")).first().waitFor();
     assert.equal(await a.getByText("Ainda não há movimentação de documentos").count(), 0);
     await shot(a, "14-dashboard-com-dados");
+  });
+
+  // ---------------- Etapa 03: inspeções, RNC e auditorias internas ----------------
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  let inspectionNcUrl;
+
+  await check("inspeção: programa, monta o checklist sugerido e executa", async () => {
+    await a.goto(`${BASE}/inspections`);
+    await a.getByRole("button", { name: "Programar inspeção" }).click();
+    const dialog = a.getByRole("dialog");
+    await selectByText(dialog.getByLabel("Obra"), `Residencial Jardins ${RUN}`);
+    await dialog.getByLabel("Tipo").selectOption("concrete");
+    await dialog.getByLabel("Título").fill("Concretagem da laje do 3º pavimento");
+    await dialog.getByLabel("Data programada").fill(today);
+    await dialog.getByLabel("Inspetor").selectOption({ label: ana.name });
+    await dialog.getByRole("button", { name: "Programar", exact: true }).click();
+    await a.waitForURL(/\/inspections\/[0-9a-f-]{36}$/);
+    await a.getByText(/^INS-\d{4}-\d{4}$/).first().waitFor();
+    await a.getByRole("button", { name: "Usar checklist sugerido" }).click();
+    await a.getByText(/itens adicionados ao checklist/).waitFor();
+    await a.getByRole("button", { name: "Iniciar inspeção" }).click();
+    await a.getByText("Inspeção iniciada. Registre o resultado de cada item.").waitFor();
+    const groups = a.getByRole("radiogroup");
+    await groups.first().waitFor();
+    const total = await groups.count();
+    assert.ok(total >= 3, "checklist sugerido com itens");
+    for (let i = 0; i < total - 1; i++) {
+      await a.getByRole("radiogroup").nth(i).getByRole("radio", { name: "Conforme", exact: true }).click();
+      await a.getByText(`${i + 1} de ${total} itens avaliados`).waitFor();
+    }
+    await a.getByRole("radiogroup").nth(total - 1).getByRole("radio", { name: "Não conforme" }).click();
+    await a.getByLabel(`Observação do item ${total}`).fill("Cura úmida não iniciada após 24 h da concretagem.");
+    await a.getByRole("button", { name: "Salvar observação" }).click();
+    await a.getByText(`${total} de ${total} itens avaliados`).waitFor();
+    await shot(a, "15-inspecao-checklist");
+  });
+
+  await check("inspeção reprovada gera RNC atribuída ao responsável pela obra", async () => {
+    await a.getByRole("button", { name: "Concluir inspeção" }).click();
+    const dialog = a.getByRole("dialog");
+    await dialog.getByLabel(/Conclusão/).fill("Concretagem conforme, exceto a cura.");
+    await dialog.getByRole("button", { name: "Concluir inspeção" }).click();
+    await a.getByText("Inspeção concluída e reprovada. 1 RNC gerada automaticamente.").waitFor();
+    const link = a.getByRole("link", { name: /^RNC-\d{4}-\d{4} gerada$/ });
+    await link.waitFor();
+    inspectionNcUrl = BASE + (await link.getAttribute("href"));
+    assert.equal(await a.getByRole("button", { name: "Adicionar item" }).count(), 0, "inspeção concluída fica somente leitura");
+  });
+
+  await check("responsável é notificado e trata a RNC (causa e ação corretiva)", async () => {
+    await b.goto(`${BASE}/dashboard`);
+    await b.getByRole("button", { name: /Notificações \(\d+ não lidas\)/ }).click();
+    await b.getByText(/RNC-\d{4}-\d{4}/).first().waitFor();
+    await b.keyboard.press("Escape");
+    await b.goto(inspectionNcUrl);
+    await b.getByText("Cura úmida não iniciada após 24 h da concretagem.", { exact: false }).first().waitFor();
+    await b.getByRole("button", { name: "Iniciar análise de causa" }).click();
+    await b.getByText("RNC em análise de causa.").waitFor();
+    await b.getByRole("button", { name: "Editar tratamento" }).click();
+    let dialog = b.getByRole("dialog");
+    await dialog.getByLabel("Análise de causa raiz").fill("Equipe de cura não foi escalada no turno da noite.");
+    await dialog.getByLabel("Ação corretiva").fill("Incluir a cura úmida no plano de concretagem com responsável por turno.");
+    await dialog.getByRole("button", { name: "Salvar" }).click();
+    await b.getByText("RNC atualizada.").waitFor();
+    await b.getByRole("button", { name: "Definir plano de ação" }).click();
+    await b.getByText("RNC em plano de ação.").waitFor();
+    await b.getByRole("button", { name: "Enviar para verificação" }).click();
+    await b.getByText("RNC enviada para verificação de eficácia.").waitFor();
+    // Segregação de funções: o responsável pelo tratamento não verifica a eficácia.
+    assert.equal(await b.getByRole("button", { name: /Encerrar: ação eficaz/ }).count(), 0);
+  });
+
+  await check("outro gestor verifica a eficácia e encerra a RNC", async () => {
+    await a.goto(inspectionNcUrl);
+    await a.getByRole("button", { name: /Encerrar: ação eficaz/ }).click();
+    const dialog = a.getByRole("dialog");
+    await dialog.getByLabel("Evidência da verificação de eficácia").fill("Cura acompanhada por 7 dias na concretagem seguinte, sem desvios.");
+    await dialog.getByRole("button", { name: "Encerrar RNC" }).click();
+    await a.getByText("RNC encerrada.").waitFor();
+    await a.getByText(`Ação considerada eficaz por ${ana.name}`, { exact: false }).waitFor();
+    assert.equal(await a.getByRole("button", { name: "Editar tratamento" }).count(), 0, "RNC encerrada fica somente leitura");
+    await shot(a, "16-rnc-encerrada");
+  });
+
+  await check("RNC registrada manualmente entra na lista de pendentes", async () => {
+    await a.goto(`${BASE}/non-conformities`);
+    await a.getByRole("button", { name: "Registrar RNC" }).first().click();
+    const dialog = a.getByRole("dialog");
+    await dialog.getByLabel("Título").fill("Bloco cerâmico fora de esquadro");
+    await dialog.getByLabel("Descrição").fill("Lote recebido com blocos fora da tolerância dimensional.");
+    await dialog.getByLabel("Gravidade").selectOption("minor");
+    await dialog.getByLabel("Detectada em").fill(today);
+    await selectByText(dialog.getByLabel("Obra"), `Residencial Jardins ${RUN}`);
+    await dialog.getByLabel("Responsável").selectOption({ label: bruno.name });
+    await dialog.getByRole("button", { name: "Registrar RNC" }).click();
+    await a.waitForURL(/\/non-conformities\/[0-9a-f-]{36}$/);
+    await a.getByText("Bloco cerâmico fora de esquadro").first().waitFor();
+    await a.goto(`${BASE}/non-conformities?status=pending`);
+    await a.getByRole("link", { name: "Bloco cerâmico fora de esquadro" }).waitFor();
+    assert.equal(await a.getByRole("link", { name: /Cura|cura/ }).count(), 0, "RNC encerrada não aparece entre as pendentes");
+    await shot(a, "17-rncs");
+  });
+
+  await check("auditoria interna: constatação maior gera RNC ao concluir", async () => {
+    await a.goto(`${BASE}/internal-audits`);
+    await a.getByRole("button", { name: "Planejar auditoria" }).click();
+    let dialog = a.getByRole("dialog");
+    await dialog.getByLabel("Título").fill("Auditoria interna do SGQ — obra");
+    await dialog.getByLabel("Norma de referência").fill("ISO 9001:2015");
+    await dialog.getByLabel("Data planejada").fill(today);
+    await dialog.getByLabel("Escopo").fill("Controle de documentos e execução de concretagem.");
+    await dialog.getByRole("button", { name: /Planejar/ }).click();
+    await a.waitForURL(/\/internal-audits\/[0-9a-f-]{36}$/);
+    await a.getByRole("button", { name: "Iniciar auditoria" }).click();
+    await a.getByText("Auditoria iniciada. Registre as constatações.").waitFor();
+    await a.getByRole("button", { name: "Registrar constatação" }).click();
+    dialog = a.getByRole("dialog");
+    await dialog.getByLabel("Tipo").selectOption("major_nc");
+    await dialog.getByLabel("Cláusula").fill("7.5.3");
+    await dialog.getByLabel("Descrição").fill("Cópia obsoleta do projeto estrutural em uso no canteiro.");
+    await dialog.getByLabel("Evidência objetiva").fill("Prancha E-03 Rev. A no almoxarifado; vigente é Rev. C.");
+    await dialog.getByRole("button", { name: "Registrar", exact: true }).click();
+    await a.getByText("Constatação registrada.").waitFor();
+    await a.getByRole("button", { name: "Concluir auditoria" }).click();
+    dialog = a.getByRole("dialog");
+    await dialog.getByLabel("Resumo e conclusão da auditoria").fill("SGQ implementado, com uma falha no controle de cópias.");
+    await dialog.getByRole("button", { name: "Concluir auditoria" }).click();
+    await a.getByText("Auditoria concluída. 1 RNC gerada automaticamente.").waitFor();
+    await shot(a, "18-auditoria");
+  });
+
+  await check("dashboard, busca e trilha refletem os módulos de qualidade", async () => {
+    await a.goto(`${BASE}/dashboard`);
+    await a.getByRole("img", { name: "Evolução mensal de RNCs abertas e encerradas nos últimos 6 meses" }).waitFor();
+    assert.equal(await a.getByText("Nenhuma RNC registrada no período").count(), 0);
+    await a.getByText("1 programada(s)").or(a.getByText(/aprovadas/)).first().waitFor();
+    await shot(a, "19-dashboard-qualidade");
+    await a.getByLabel("Busca global").fill("Bloco cerâmico");
+    await a.getByRole("option").filter({ hasText: /RNC-\d{4}-\d{4}/ }).click();
+    await a.waitForURL(/\/non-conformities\//);
+    await a.goto(`${BASE}/audit?entity=non_conformities`);
+    await a.getByText("RNC alterado(a)").first().waitFor();
+    await a.getByText("Situação: Verificação de eficácia → Encerrada").first().waitFor();
   });
 
   await check("recuperação de senha por e-mail (Mailpit) e nova senha", async () => {

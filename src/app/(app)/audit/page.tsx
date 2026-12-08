@@ -12,6 +12,9 @@ import { formatDateTime } from "@/lib/format";
 import { ROLE_LABELS, SEGMENT_LABELS } from "@/lib/roles";
 import { DOCUMENT_STATUS_LABELS, DOCUMENT_TYPE_LABELS, REVISION_STATUS_LABELS } from "@/features/documents/labels";
 import { PROJECT_STATUS_LABELS } from "@/features/projects/labels";
+import { NC_SEVERITY_LABELS, NC_STATUS_LABELS } from "@/features/non-conformities/labels";
+import { INSPECTION_RESULT_LABELS, INSPECTION_STATUS_LABELS, ITEM_RESULT_LABELS } from "@/features/inspections/labels";
+import { AUDIT_STATUS_LABELS, FINDING_TYPE_LABELS } from "@/features/internal-audits/labels";
 import { requirePagePermission } from "@/server/auth/session";
 import { AUDIT_PAGE_SIZE, listAuditLogs } from "@/server/repositories/audit";
 import { listOrgMembers } from "@/server/repositories/memberships";
@@ -30,6 +33,8 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   role: ROLE_LABELS,
   segment: SEGMENT_LABELS,
   document_type: DOCUMENT_TYPE_LABELS,
+  severity: NC_SEVERITY_LABELS,
+  finding_type: FINDING_TYPE_LABELS,
   status: { active: "Ativo", suspended: "Suspenso", trialing: "Em teste", past_due: "Pagamento pendente", canceled: "Cancelada", incomplete: "Incompleta" },
 };
 
@@ -38,10 +43,19 @@ const STATUS_BY_ENTITY: Record<string, Record<string, string>> = {
   projects: PROJECT_STATUS_LABELS,
   documents: DOCUMENT_STATUS_LABELS,
   document_revisions: REVISION_STATUS_LABELS,
+  non_conformities: NC_STATUS_LABELS,
+  inspections: INSPECTION_STATUS_LABELS,
+  quality_audits: AUDIT_STATUS_LABELS,
 };
 
-const ID_FIELDS = new Set(["project_id", "current_revision_id", "manager_id", "reviewed_by"]);
-const TIMESTAMP_FIELDS = new Set(["submitted_at", "reviewed_at", "revoked_at", "accepted_at"]);
+// "result" também depende da entidade.
+const RESULT_BY_ENTITY: Record<string, Record<string, string>> = {
+  inspections: INSPECTION_RESULT_LABELS,
+  inspection_items: ITEM_RESULT_LABELS,
+};
+
+const ID_FIELDS = new Set(["project_id", "current_revision_id", "manager_id", "reviewed_by", "responsible_id", "inspector_id", "lead_auditor_id", "closed_by", "non_conformity_id"]);
+const TIMESTAMP_FIELDS = new Set(["submitted_at", "reviewed_at", "revoked_at", "accepted_at", "closed_at", "started_at", "completed_at"]);
 
 function displayValue(key: string, value: unknown, entity: string): string {
   if (value === null || value === undefined || value === "") return "—";
@@ -49,6 +63,7 @@ function displayValue(key: string, value: unknown, entity: string): string {
   if (ID_FIELDS.has(key)) return "alterado";
   if (TIMESTAMP_FIELDS.has(key)) return formatDateTime(v);
   if (key === "status" && STATUS_BY_ENTITY[entity]) return STATUS_BY_ENTITY[entity][v] ?? v;
+  if (key === "result" && RESULT_BY_ENTITY[entity]) return RESULT_BY_ENTITY[entity][v] ?? v;
   return VALUE_LABELS[key]?.[v] ?? (v.length > 60 ? `${v.slice(0, 57)}…` : v);
 }
 

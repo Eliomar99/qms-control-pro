@@ -7,16 +7,16 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Alert } from "@/components/ui/alert";
 import { KpiCard } from "@/features/dashboard/components/kpi-card";
 import { DocumentsTrendChart } from "@/features/dashboard/components/documents-trend-chart";
+import { NcTrendChart } from "@/features/dashboard/components/nc-trend-chart";
 import { StatusBarChart } from "@/features/dashboard/components/status-bar-chart";
-import { DOCUMENT_STATUS_LABELS, PROJECT_STATUS_LABELS } from "@/features/dashboard/labels";
+import { DOCUMENT_STATUS_LABELS, NC_SEVERITY_LABELS, PROJECT_STATUS_LABELS } from "@/features/dashboard/labels";
 import { createClient } from "@/lib/supabase/server";
-import { formatDateTime } from "@/lib/format";
+import { formatDateOnly, formatDateTime, formatNumber } from "@/lib/format";
 import { can, requireOrgContext } from "@/server/auth/session";
 import { getDashboardMetrics } from "@/server/repositories/dashboard";
 
 export const metadata: Metadata = { title: "Dashboard executivo" };
 
-const NEXT_MODULE = "Disponível com a implantação do módulo";
 
 function ModuleLink({ href, children }: { href: string; children: React.ReactNode }) {
   return <Link href={href} className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-xs font-medium text-ink hover:bg-brand-50">{children}</Link>;
@@ -27,6 +27,13 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const sp = await searchParams;
   const m = await getDashboardMetrics(await createClient(), ctx.organization.id);
   const hasDocActivity = m.documents_monthly.some((d) => d.created > 0 || d.approved > 0);
+  const hasNcActivity = m.ncs_monthly.some((d) => d.opened > 0 || d.closed > 0);
+  const qc = m.quality_components;
+  const qualityParts = [
+    qc.documents !== null && `documentos ${formatNumber(qc.documents)}%`,
+    qc.inspections !== null && `inspeções ${formatNumber(qc.inspections)}%`,
+    qc.non_conformities !== null && `RNCs encerradas ${formatNumber(qc.non_conformities)}%`,
+  ].filter(Boolean).join(" · ");
 
   return (
     <div className="space-y-6">
@@ -42,14 +49,17 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
       <section aria-label="Indicadores" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard label="Indicador geral de qualidade" icon={Gauge} value={m.quality_index} suffix="%" highlight
-          hint={m.quality_index === null ? "Sem documentos vigentes para calcular" : "Documentos vigentes aprovados"} />
+          hint={m.quality_index === null ? "Sem registros suficientes para calcular" : `Média de: ${qualityParts}`} />
         <KpiCard label="Total de obras" icon={Building2} value={m.projects_total} hint={m.projects_total ? `${m.projects_active} em execução` : "Nenhuma obra cadastrada"} />
         <KpiCard label="Documentos cadastrados" icon={FileText} value={m.documents_total} hint={m.documents_total ? undefined : "Nenhum documento cadastrado"} />
         <KpiCard label="Documentos pendentes" icon={FileClock} value={m.documents_pending} hint="Rascunho ou em análise" />
         <KpiCard label="Documentos aprovados" icon={FileCheck2} value={m.documents_approved} hint="Revisão vigente aprovada" />
-        <KpiCard label="RNCs abertas" icon={TriangleAlert} value={null} unavailable={`${NEXT_MODULE} de RNC`} />
-        <KpiCard label="Inspeções realizadas" icon={SearchCheck} value={null} unavailable={`${NEXT_MODULE} de Inspeções`} />
-        <KpiCard label="Auditorias programadas" icon={ClipboardCheck} value={null} unavailable={`${NEXT_MODULE} de Auditorias`} />
+        <KpiCard label="RNCs abertas" icon={TriangleAlert} value={m.ncs_open}
+          hint={m.ncs_total === 0 ? "Nenhuma RNC registrada" : m.ncs_overdue ? `${m.ncs_overdue} com prazo vencido` : "Nenhuma com prazo vencido"} />
+        <KpiCard label="Inspeções realizadas" icon={SearchCheck} value={m.inspections_completed}
+          hint={m.inspections_approval_rate === null ? `${m.inspections_scheduled} programada(s)` : `${formatNumber(m.inspections_approval_rate)}% aprovadas · ${m.inspections_scheduled} programada(s)`} />
+        <KpiCard label="Auditorias programadas" icon={ClipboardCheck} value={m.audits_scheduled}
+          hint={m.audits_next_date ? `Próxima em ${formatDateOnly(m.audits_next_date)}` : `${m.audits_completed} concluída(s)`} />
       </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -73,6 +83,32 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             ) : (
               <EmptyState icon={FileText} title="Sem documentos" description="Nenhum documento cadastrado nesta empresa."
                 action={can(ctx, "documents.read") ? <ModuleLink href="/documents">Ir para Documentos</ModuleLink> : undefined} />
+            )}
+          </CardBody>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader title="Não conformidades" description="Abertas x encerradas nos últimos 6 meses" />
+          <CardBody>
+            {hasNcActivity ? (
+              <NcTrendChart data={m.ncs_monthly} />
+            ) : (
+              <EmptyState icon={TriangleAlert} title="Nenhuma RNC registrada no período"
+                description="O gráfico será preenchido com as RNCs registradas manualmente ou geradas por inspeções e auditorias."
+                action={can(ctx, "ncs.read") ? <ModuleLink href="/non-conformities">Ir para Não conformidades</ModuleLink> : undefined} />
+            )}
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader title="RNCs em aberto por gravidade" description="Tratamento ainda não encerrado" />
+          <CardBody>
+            {m.ncs_open_by_severity.length ? (
+              <StatusBarChart ariaLabel="Quantidade de RNCs em aberto por gravidade"
+                data={m.ncs_open_by_severity.map((s) => ({ label: NC_SEVERITY_LABELS[s.severity] ?? s.severity, count: s.count }))} />
+            ) : (
+              <EmptyState icon={TriangleAlert} title="Nenhuma RNC em aberto" description="Todas as não conformidades estão encerradas ou não há registros." />
             )}
           </CardBody>
         </Card>

@@ -16,7 +16,20 @@ export interface DashboardMetrics {
   documents_approved: number;
   documents_by_status: StatusCount[];
   documents_monthly: { month: string; created: number; approved: number }[];
+  ncs_total: number;
+  ncs_open: number;
+  ncs_overdue: number;
+  ncs_open_by_severity: { severity: string; count: number }[];
+  ncs_by_status: StatusCount[];
+  ncs_monthly: { month: string; opened: number; closed: number }[];
+  inspections_completed: number;
+  inspections_scheduled: number;
+  inspections_approval_rate: number | null;
+  audits_scheduled: number;
+  audits_next_date: string | null;
+  audits_completed: number;
   quality_index: number | null;
+  quality_components: { documents: number | null; inspections: number | null; non_conformities: number | null };
   members_total: number;
   generated_at: string;
 }

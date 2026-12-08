@@ -61,7 +61,7 @@ export function Sidebar({ permissions, open, onClose, planLabel }: { permissions
         </nav>
         <div className="m-3 rounded-lg bg-white/5 p-3 text-xs text-white/70">
           <p className="font-medium text-white">{planLabel}</p>
-          <p className="mt-0.5">Etapa 02 · Obras e Documentos</p>
+          <p className="mt-0.5">Etapa 03 · RNC, Inspeções e Auditorias</p>
         </div>
       </aside>
     </>

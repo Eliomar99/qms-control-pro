@@ -1,4 +1,4 @@
-import { FileText, HardHat, LayoutDashboard, Users, ShieldCheck, ScrollText, Settings, type LucideIcon } from "lucide-react";
+import { CalendarCheck, ClipboardCheck, FileText, HardHat, LayoutDashboard, TriangleAlert, Users, ShieldCheck, ScrollText, Settings, type LucideIcon } from "lucide-react";
 import type { Permission } from "@/lib/roles";
 
 export interface NavItem {
@@ -18,11 +18,19 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
+    title: "Qualidade",
+    items: [
+      { href: "/non-conformities", label: "Não conformidades", icon: TriangleAlert, permission: "ncs.read" },
+      { href: "/inspections", label: "Inspeções", icon: ClipboardCheck, permission: "inspections.read" },
+      { href: "/internal-audits", label: "Auditorias internas", icon: CalendarCheck, permission: "quality_audits.read" },
+    ],
+  },
+  {
     title: "Administração",
     items: [
       { href: "/members", label: "Usuários", icon: Users, permission: "members.read" },
       { href: "/permissions", label: "Permissões", icon: ShieldCheck },
-      { href: "/audit", label: "Auditoria", icon: ScrollText, permission: "audit.read" },
+      { href: "/audit", label: "Trilha de auditoria", icon: ScrollText, permission: "audit.read" },
       { href: "/settings", label: "Configurações", icon: Settings, permission: "org.read" },
     ],
   },

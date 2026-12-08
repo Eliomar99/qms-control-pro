@@ -3,7 +3,7 @@ import type { ServerSupabase } from "@/lib/supabase/server";
 import { toAppError } from "@/lib/errors";
 
 export interface SearchResult {
-  kind: "project" | "document" | "member";
+  kind: "project" | "document" | "non_conformity" | "inspection" | "quality_audit" | "member";
   id: string;
   title: string;
   subtitle: string | null;
